@@ -12,3 +12,6 @@
 #   INVITE=SHEKEL-INVITE/1/203.0.113.10/6130/shekel-mainnet/2/6/fast
 
 SEED_URL=https://raw.githubusercontent.com/BYSHRIMP/shekelchain/main/seeds.txt
+
+PEER=31.128.167.179:6130
+RELAY=31.128.167.179:6145
