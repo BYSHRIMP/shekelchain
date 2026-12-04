@@ -6,6 +6,7 @@ $targets = @(
     "shekeld.exe",
     "gui\index.html",
     "seeds.txt",
+    "LICENSE",
     "Launch_ShekelChain_GUI.ps1",
     "ShekelChain.bat",
     "Join_Network.bat",

@@ -1,20 +1,14 @@
-# ShekelChain Public Bootstrap Seed & Relay Configuration (v2.2.0)
+# ShekelChain Public Bootstrap Seed & Relay Manifest (v2.2.0)
+# Canonical URL: https://raw.githubusercontent.com/BYSHRIMP/shekelchain/main/seeds.txt
 # ----------------------------------------------------------------------------
-# Nodes load discovery endpoints automatically at startup in the following order:
-#   1. <data_dir>/peers.cache   (persisted automatically from prior live sessions)
-#   2. ./seeds.txt              (this configuration file)
-#   3. Remote HTTP/HTTPS URLs   (from --seed-url or SEED_URL= entries below)
+# Edit this file on GitHub (`main` branch) to publish active public nodes and
+# CGNAT relays. Every released client automatically fetches this manifest on
+# startup without requiring manual invite codes.
 #
-# Supported record formats (one directive per line):
-#   SEED_URL=https://raw.githubusercontent.com/<owner>/<repo>/main/seeds.txt
-#   SEED_URL=http://<public-node-ip>:8130/api/seeds
-#   DNS_SEED=seed.example.org:6130
+# Supported directives (uncomment and set your public IP / DNS when online):
 #   PEER=203.0.113.10:6130
 #   RELAY=203.0.113.10:6145
+#   DNS_SEED=seed.example.org:6130
 #   INVITE=SHEKEL-INVITE/1/203.0.113.10/6130/shekel-mainnet/2/6/fast
-#
-# Zero-invite deployment workflow:
-#   - Start at least one public seed node (and optional `shekeld relay --port 6145`),
-#   - Publish a text file with PEER= and RELAY= lines at an HTTPS URL (e.g. GitHub Raw/Gist)
-#     and set SEED_URL=<that_url> below, or list static PEER= / RELAY= / DNS_SEED= entries,
-#   - Any participant launching ShekelChain.bat will discover peers and sync automatically.
+
+SEED_URL=https://raw.githubusercontent.com/BYSHRIMP/shekelchain/main/seeds.txt
