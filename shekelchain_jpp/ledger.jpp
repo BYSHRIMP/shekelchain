@@ -1,0 +1,912 @@
+// Deterministic UTXO Ledger, Genesis State, Full Block Validation & Disk Persistence
+// Module: shekelchain_jpp/ledger.jpp
+
+כלול "crypto.jpp";
+כלול "כלכלה.jpp";
+כלול "אבטחה.jpp";
+
+פונקציה צור_עסקה_העברה(
+    מצב : מצב_שרשרת,
+    שולח : מפתח_ארנק,
+    נמען : מחרוזת,
+    סכום : שקל,
+    עמלה_ראשונית : שקל,
+    עמלה_מינימלית : שקל,
+    תקרת_חוצפה : שקל
+) -> תוצאה<עסקה, מחרוזת> {
+    אם !אמת_כתובת(נמען) {
+        החזר שגיאה("ERR_INVALID_ADDRESS: Malformed Base58Check recipient address");
+    }
+    אם סכום == 0 {
+        החזר שגיאה("ERR_ZERO_AMOUNT: Transfer amount must exceed zero Agorot");
+    }
+    אם עמלה_מינימלית > עמלה_ראשונית || עמלה_ראשונית > תקרת_חוצפה {
+        החזר שגיאה("ERR_INVALID_FEE_BOUNDS: Required min_fee <= initial_fee_bid <= chutzpah_ceiling");
+    }
+    קבוע נדרש_מינימום : שקל = סכום + עמלה_ראשונית;
+    משתנה קלטים : רשימה<קלט_עסקה> = רשימה<קלט_עסקה>();
+    משתנה נאסף : שקל = 0;
+    קבוע מפתחות_ט : רשימה<מחרוזת> = מפתחות(מצב.utxos);
+    עבור מפ בתוך מפתחות_ט {
+        קבוע רש : רשומת_יתרה = מצב.utxos[מפ];
+        אם רש.owner == שולח.address {
+            קבוע דמוראז : שקל = חשב_דמוראז(רש, מצב.height + 1);
+            אם דמוראז < רש.amount {
+                דחוף(קלטים, קלט_עסקה { tx_hash: רש.tx_hash, out_index: רש.out_index });
+                נאסף = נאסף + (רש.amount - דמוראז);
+                אם נאסף >= נדרש_מינימום {
+                    שבור;
+                }
+            }
+        }
+    }
+    אם נאסף < נדרש_מינימום {
+        החזר שגיאה("ERR_INSUFFICIENT_FUNDS: Available spendable UTXOs insufficient for amount + initial_fee_bid");
+    }
+    משתנה פלטים : רשימה<פלט_עסקה> = [
+        פלט_עסקה { recipient: נמען, amount: סכום }
+    ];
+    קבוע עודף : שקל = נאסף - נדרש_מינימום;
+    אם עודף > 0 {
+        דחוף(פלטים, פלט_עסקה { recipient: שולח.address, amount: עודף });
+    }
+    משתנה ע : עסקה = עסקה {
+        tx_id: "",
+        tx_type: "TRANSFER",
+        inputs: קלטים,
+        outputs: פלטים,
+        initial_fee_bid: עמלה_ראשונית,
+        min_fee: עמלה_מינימלית,
+        chutzpah_ceiling: תקרת_חוצפה,
+        settled_fee: עמלה_ראשונית,
+        antispam_nonce: 0,
+        sender_pubkey: שולח.pubkey_hex,
+        signature: "",
+        note: "HAGGLE_TRANSFER",
+    };
+    ע = חתום_עסקה(ע, שולח.seed_hex);
+    החזר הצלחה(ע);
+}
+
+פונקציה בנה_בלוק_בראשית(קושי_ביטים : מספר, מאמת : מפתח_ארנק, מזהה_רשת : מחרוזת) -> בלוק {
+    קבוע פוקט : מפתח_ארנק = צור_ארנק_מזרע("shekelchain-faucet");
+    משתנה עסקת_בראשית : עסקה = עסקה {
+        tx_id: "",
+        tx_type: "COINBASE",
+        inputs: רשימה<קלט_עסקה>(),
+        outputs: [
+            פלט_עסקה { recipient: מאמת.address, amount: 1000000 },
+            פלט_עסקה { recipient: פוקט.address, amount: 500000 },
+            פלט_עסקה { recipient: כתובת_מאגר_צדקה(), amount: 50000 }
+        ],
+        initial_fee_bid: 0,
+        min_fee: 0,
+        chutzpah_ceiling: 0,
+        settled_fee: 0,
+        antispam_nonce: 0,
+        sender_pubkey: מאמת.pubkey_hex,
+        signature: "GENESIS",
+        note: "GENESIS_ALLOCATION|" + מזהה_רשת,
+    };
+    עסקת_בראשית.tx_id = גיבוב_גוף_עסקה(עסקת_בראשית);
+    קבוע עסקאות : רשימה<עסקה> = [עסקת_בראשית];
+    קבוע מרקל : מחרוזת = חשב_שורש_מרקל(עסקאות);
+    קבוע כת : כותרת_בלוק = כותרת_בלוק {
+        height: 0,
+        prev_hash: "0000000000000000000000000000000000000000000000000000000000000000",
+        merkle_root: מרקל,
+        timestamp: 1796256000,
+        validator_addr: מאמת.address,
+        validator_pubkey: מאמת.pubkey_hex,
+        difficulty_bits: קושי_ביטים,
+        nonce: 0,
+        tx_count: 1,
+        mean_settled_fee: 0,
+        score: 1000,
+    };
+    קבוע גיבוב : מחרוזת = גיבוב_כותרת_בלוק(כת);
+    החזר בלוק {
+        header: כת,
+        block_hash: גיבוב,
+        txs: עסקאות,
+        counter_offers: רשימה<הצעת_נגד>(),
+        minyan_votes: רשימה<הצבעת_מניין>(),
+        finalized: אמת,
+        validator_sig: חתום(מאמת.seed_hex, גיבוב),
+    };
+}
+
+פונקציה צור_מצב_התחלתי_עם_מאמת(הג : הגדרות_צומת, מאמת : מפתח_ארנק, מקור_ארנק : מחרוזת) -> מצב_שרשרת {
+    משתנה רשת : מחרוזת = הג.network_id;
+    אם רשת == "" {
+        רשת = "shekel-mainnet";
+    }
+    קבוע בראשית_מאמת : מפתח_ארנק = צור_ארנק_מזרע("genesis_validator");
+    קבוע בראשית : בלוק = בנה_בלוק_בראשית(הג.difficulty_bits, בראשית_מאמת, רשת);
+
+    משתנה מצב : מצב_שרשרת = מצב_שרשרת {
+        height: 0,
+        tip_hash: בראשית.block_hash,
+        blocks: [בראשית],
+        utxos: מפה<מחרוזת, רשומת_יתרה>(),
+        subsidy_claims: מפה<מחרוזת, מספר>(),
+        mempool: רשימה<עסקה>(),
+        quarantine: רשימה<רשומת_הסגר>(),
+        counter_offers: מפה<מחרוזת, הצעת_נגד>(),
+        peers: רשימה<מדדי_עמית>(),
+        shabbat_unlock_ts: 0,
+        difficulty_bits: הג.difficulty_bits,
+        minyan_size: הג.minyan_size,
+        shabbat_mode: הג.shabbat_mode,
+        data_dir: הג.data_dir,
+        network_id: רשת,
+        validator_seed: מאמת.seed_hex,
+        validator_pubkey: מאמת.pubkey_hex,
+        validator_addr: מאמת.address,
+        wallet_source: מקור_ארנק,
+        last_hypochondria_warning: "",
+        last_tzavaah_sig: "",
+    };
+
+    // Index Genesis outputs
+    קבוע ע_בראשית : עסקה = מצב.blocks[0].txs[0];
+    עבור מ בתוך 0..אורך(ע_בראשית.outputs) {
+        קבוע פל : פלט_עסקה = ע_בראשית.outputs[מ];
+        קבוע מפ : מחרוזת = מפתח_יתרה(ע_בראשית.tx_id, מ);
+        קבוע רש : רשומת_יתרה = רשומת_יתרה {
+            tx_hash: ע_בראשית.tx_id,
+            out_index: מ,
+            owner: פל.recipient,
+            amount: פל.amount,
+            created_height: 0,
+            origin_tag: "GENESIS",
+        };
+        שמור_יתרה_במפה(מצב.utxos, מפ, רש);
+    }
+    החזר מצב;
+}
+
+פונקציה צור_מצב_התחלתי(הג : הגדרות_צומת) -> מצב_שרשרת {
+    קבוע מאמת : מפתח_ארנק = צור_ארנק_מזרע(הג.seed_name);
+    משתנה תג_זרע : מחרוזת = הג.seed_name;
+    אם תג_זרע == "" {
+        תג_זרע = "default";
+    }
+    החזר צור_מצב_התחלתי_עם_מאמת(הג, מאמת, "seed:" + תג_זרע);
+}
+
+פונקציה שמור_יתרה_במפה(מפה_יתרות : מפה<מחרוזת, רשומת_יתרה>, מפתח : מחרוזת, רש : רשומת_יתרה) -> ריק {
+    מפה_יתרות[מפתח] = רש;
+}
+
+פונקציה נקה_כפילי_מפה(מזהה : מחרוזת, בוזבזו : מפה<מחרוזת, בוליאני>) -> בוליאני {
+    אם מכיל(בוזבזו, מזהה) {
+        החזר אמת;
+    }
+    בוזבזו[מזהה] = אמת;
+    החזר שקר;
+}
+
+פונקציה אמת_והחל_בלוק(מצב : מצב_שרשרת, ב : בלוק) -> תוצאה<מספר, מחרוזת> {
+    אם ב.header.height != מצב.height + 1 {
+        החזר שגיאה("ERR_BLOCK_HEIGHT_MISMATCH: Expected height " + למחרוזת(מצב.height + 1));
+    }
+    אם ב.header.prev_hash != מצב.tip_hash {
+        החזר שגיאה("ERR_PREV_HASH_MISMATCH: Block prev_hash does not match chain tip");
+    }
+    קבוע גיבוב_ראש : מחרוזת = גיבוב_כותרת_בלוק(ב.header);
+    אם גיבוב_ראש != ב.block_hash {
+        החזר שגיאה("ERR_BLOCK_HASH_CORRUPT: Computed header digest differs from block_hash");
+    }
+    אם !אמת_גימטריה_גיבוב(ב.block_hash, ב.header.difficulty_bits) {
+        החזר שגיאה("ERR_GEMATRIA_PROOF_INVALID: Block hash fails difficulty bits or mod-18 Chai invariant");
+    }
+    קבוע מרקל_מחושב : מחרוזת = חשב_שורש_מרקל(ב.txs);
+    אם מרקל_מחושב != ב.header.merkle_root {
+        החזר שגיאה("ERR_MERKLE_ROOT_MISMATCH: Block Merkle root does not match transactions");
+    }
+    אם !אמת_חתימה(ב.header.validator_pubkey, ב.block_hash, ב.validator_sig) {
+        החזר שגיאה("ERR_INVALID_VALIDATOR_SIG: Block validator signature rejected");
+    }
+
+    // Validate all transactions against temporary working UTXO snapshot
+    משתנה יתרות_זמני : מפה<מחרוזת, רשומת_יתרה> = מצב.utxos;
+    משתנה תביעות_זמני : מפה<מחרוזת, מספר> = מצב.subsidy_claims;
+    משתנה סהכ_עמלות : שקל = 0;
+    משתנה סהכ_דמוראז : שקל = 0;
+    משתנה קוינבייס_ספירה : מספר = 0;
+
+    עבור ע בתוך ב.txs {
+        אם !אמת_חתימת_עסקה(ע) {
+            החזר שגיאה("ERR_INVALID_TX_SIGNATURE: Signature invalid inside block");
+        }
+        אם ע.tx_type == "COINBASE" {
+            קוינבייס_ספירה = קוינבייס_ספירה + 1;
+            אם קוינבייס_ספירה > 1 {
+                החזר שגיאה("ERR_MULTIPLE_COINBASE: Block may contain at most one coinbase transaction");
+            }
+            משתנה גמול : שקל = 0;
+            עבור פל בתוך ע.outputs {
+                גמול = גמול + פל.amount;
+            }
+            עבור אינד בתוך 0..אורך(ע.outputs) {
+                קבוע פל : פלט_עסקה = ע.outputs[אינד];
+                קבוע מפ : מחרוזת = מפתח_יתרה(ע.tx_id, אינד);
+                יתרות_זמני[מפ] = רשומת_יתרה {
+                    tx_hash: ע.tx_id,
+                    out_index: אינד,
+                    owner: פל.recipient,
+                    amount: פל.amount,
+                    created_height: ב.header.height,
+                    origin_tag: "GENESIS_DERIVED",
+                };
+            }
+            המשך;
+        }
+        אם ע.tx_type == "MAASER" {
+            עבור אינד בתוך 0..אורך(ע.outputs) {
+                קבוע פל : פלט_עסקה = ע.outputs[אינד];
+                קבוע מפ : מחרוזת = מפתח_יתרה(ע.tx_id, אינד);
+                יתרות_זמני[מפ] = רשומת_יתרה {
+                    tx_hash: ע.tx_id,
+                    out_index: אינד,
+                    owner: פל.recipient,
+                    amount: פל.amount,
+                    created_height: ב.header.height,
+                    origin_tag: "GENESIS_DERIVED",
+                };
+            }
+            המשך;
+        }
+
+        // Standard TRANSFER, SUBSIDY, or איחוד_אבק / DUST_CONSOLIDATION
+        קבוע כתובת_חותם : מחרוזת = כתובת_מפתח(ע.sender_pubkey);
+        משתנה סכום_קלט_נטו : שקל = 0;
+
+        אם ע.tx_type == "איחוד_אבק" || ע.tx_type == "DUST_CONSOLIDATION" {
+            אם ע.settled_fee != 0 || אורך(ע.inputs) < 2 || אורך(ע.outputs) != 1 {
+                החזר שגיאה("ERR_DUST_PROTOCOL_VIOLATION: Dust consolidation requires >=2 inputs, 1 output, 0 fee");
+            }
+            קבוע יעד_אבק : מחרוזת = ע.outputs[0].recipient;
+            אם יעד_אבק != כתובת_חותם {
+                החזר שגיאה("ERR_DUST_OWNER_MISMATCH: Dust consolidation signer must own destination output");
+            }
+            עבור קל בתוך ע.inputs {
+                קבוע מפ : מחרוזת = מפתח_יתרה(קל.tx_hash, קל.out_index);
+                אם !מכיל(יתרות_זמני, מפ) {
+                    החזר שגיאה("ERR_MISSING_UTXO: Missing dust UTXO input");
+                }
+                קבוע רש : רשומת_יתרה = יתרות_זמני[מפ];
+                אם רש.owner != יעד_אבק || רש.amount < 1 || רש.amount > 3 {
+                    החזר שגיאה("ERR_DUST_RANGE_VIOLATION: Input UTXO outside 1..3 AGR dust range or owner mismatch");
+                }
+                סכום_קלט_נטו = סכום_קלט_נטו + רש.amount;
+                מחק(יתרות_זמני, מפ);
+            }
+            אם ע.outputs[0].amount != סכום_קלט_נטו {
+                החזר שגיאה("ERR_DUST_NONEXACT_OUTPUT: Dust consolidation must emit zero-change exact match");
+            }
+        } אחרת אם ע.tx_type == "SUBSIDY" {
+            אם אורך(ע.inputs) != 1 || אורך(ע.outputs) < 1 {
+                החזר שגיאה("ERR_SUBSIDY_MALFORMED: Invalid Tzedakah subsidy inputs/outputs");
+            }
+            קבוע תובע : מחרוזת = ע.outputs[0].recipient;
+            אם ע.outputs[0].amount != סכום_מענק_צדקה() {
+                החזר שגיאה("ERR_SUBSIDY_AMOUNT: Subsidy must equal exactly 5 AGR");
+            }
+            אם מכיל(תביעות_זמני, תובע) {
+                אם (ב.header.height - תביעות_זמני[תובע]) < קירור_מענק_בלוקים() {
+                    החזר שגיאה("ERR_SUBSIDY_COOLDOWN: Subsidy claim violates 50-block rate limit");
+                }
+            }
+            קבוע קמפ : מחרוזת = מפתח_יתרה(ע.inputs[0].tx_hash, ע.inputs[0].out_index);
+            אם !מכיל(יתרות_זמני, קמפ) {
+                החזר שגיאה("ERR_MISSING_UTXO: Tzedakah subsidy UTXO missing");
+            }
+            קבוע ק_רש : רשומת_יתרה = יתרות_זמני[קמפ];
+            אם ק_רש.owner != כתובת_מאגר_צדקה() {
+                החזר שגיאה("ERR_SUBSIDY_SOURCE: Subsidy must draw from TZEDAKAH_RESERVE_ADDRESS");
+            }
+            סכום_קלט_נטו = ק_רש.amount;
+            אם חשב_סכום_פלטים(ע) > סכום_קלט_נטו {
+                החזר שגיאה("ERR_SUBSIDY_OVERSPEND: Subsidy outputs exceed reserve input");
+            }
+            מחק(יתרות_זמני, קמפ);
+            תביעות_זמני[תובע] = ב.header.height;
+        } אחרת {
+            // Consensus rule: Reverse Fee Auction strictly prohibits un-discounted initial fee settlement
+            אם ע.settled_fee == ע.initial_fee_bid {
+                החזר שגיאה("ERR_TRAGIC_FULL_PRICE_TX: Standard transfer settled without fee negotiation discount");
+            }
+            אם ע.settled_fee > ע.chutzpah_ceiling {
+                החזר שגיאה("ERR_CHUTZPAH_CEILING_EXCEEDED: Settled fee exceeds sender chutzpah_ceiling");
+            }
+            אם ע.settled_fee < ע.min_fee {
+                החזר שגיאה("ERR_FEE_BELOW_MIN: Settled fee fell below sender min_fee floor");
+            }
+            עבור קל בתוך ע.inputs {
+                קבוע מפ : מחרוזת = מפתח_יתרה(קל.tx_hash, קל.out_index);
+                אם !מכיל(יתרות_זמני, מפ) {
+                    החזר שגיאה("ERR_MISSING_UTXO: Transaction references unknown or already-spent UTXO");
+                }
+                קבוע רש : רשומת_יתרה = יתרות_זמני[מפ];
+                אם רש.owner != כתובת_חותם {
+                    החזר שגיאה("ERR_UTXO_UNAUTHORIZED: Signer does not own referenced UTXO");
+                }
+                קבוע דמ : שקל = חשב_דמוראז(רש, ב.header.height);
+                סהכ_דמוראז = סהכ_דמוראז + דמ;
+                אם דמ <= רש.amount {
+                    סכום_קלט_נטו = סכום_קלט_נטו + (רש.amount - דמ);
+                }
+                מחק(יתרות_זמני, מפ);
+            }
+            קבוע סכום_פל : שקל = חשב_סכום_פלטים(ע);
+            אם סכום_קלט_נטו < (סכום_פל + ע.settled_fee) {
+                החזר שגיאה("ERR_OVERSPEND: Transaction outputs + settled fee exceed Demurrage-adjusted inputs");
+            }
+            סהכ_עמלות = סהכ_עמלות + ע.settled_fee;
+        }
+
+        // Credit outputs (with initial_fee_bid - settled_fee refund if applicable, or sender change covers remainder)
+        עבור אינד בתוך 0..אורך(ע.outputs) {
+            קבוע פל : פלט_עסקה = ע.outputs[אינד];
+            קבוע מפ : מחרוזת = מפתח_יתרה(ע.tx_id, אינד);
+            יתרות_זמני[מפ] = רשומת_יתרה {
+                tx_hash: ע.tx_id,
+                out_index: אינד,
+                owner: פל.recipient,
+                amount: פל.amount,
+                created_height: ב.header.height,
+                origin_tag: "GENESIS_DERIVED",
+            };
+        }
+        // Refund haggling discount saved below initial_fee_bid back to sender as fee rebate UTXO
+        אם ע.tx_type == "TRANSFER" && ע.initial_fee_bid > ע.settled_fee {
+            קבוע החזר_מפ : מחרוזת = מפתח_יתרה(ע.tx_id, 999);
+            קבוע עודף_מוסכם : שקל = אם_עודף_מוסכם(סכום_קלט_נטו, חשב_סכום_פלטים(ע), ע.settled_fee);
+            אם עודף_מוסכם > 0 {
+                יתרות_זמני[החזר_מפ] = רשומת_יתרה {
+                    tx_hash: ע.tx_id,
+                    out_index: 999,
+                    owner: כתובת_חותם,
+                    amount: עודף_מוסכם,
+                    created_height: ב.header.height,
+                    origin_tag: "GENESIS_DERIVED",
+                };
+            }
+        }
+    }
+
+    // Verify exact 10% mandatory Maaser allocation over settled fees + demurrage pool
+    קבוע סהכ_בריכת_עמלות : שקל = סהכ_עמלות + סהכ_דמוראז;
+    אמת_פלט_מעשר(b_txs_or_self(ב), סהכ_בריכת_עמלות)?;
+
+    // Enforce coinbase reward cap: fixed_subsidy + pool - required_maaser
+    קבוע מעשר_חובה : שקל = חשב_מעשר_חובה(סהכ_בריכת_עמלות);
+    משתנה נטו_עמלות_מאמת : שקל = 0;
+    אם סהכ_בריכת_עמלות >= מעשר_חובה {
+        נטו_עמלות_מאמת = סהכ_בריכת_עמלות - מעשר_חובה;
+    }
+    קבוע תקרת_בסיס : שקל = תגמול_כורה_קבוע() + נטו_עמלות_מאמת;
+    עבור ע בתוך ב.txs {
+        אם ע.tx_type == "COINBASE" {
+            קבוע ס_גמול : שקל = חשב_סכום_פלטים(ע);
+            אם ס_גמול > תקרת_בסיס {
+                החזר שגיאה("ERR_COINBASE_INFLATION: Coinbase reward exceeds protocol subsidy + net fee cap");
+            }
+        }
+    }
+
+    // Commit valid block atomically to state
+    מצב.utxos = יתרות_זמני;
+    מצב.subsidy_claims = תביעות_זמני;
+    מצב.height = ב.header.height;
+    מצב.tip_hash = ב.block_hash;
+    דחוף(מצב.blocks, ב);
+
+    // Filter confirmed txs out of mempool
+    משתנה ממתינות : רשימה<עסקה> = רשימה<עסקה>();
+    עבור מ_ע בתוך מצב.mempool {
+        משתנה אושרה : בוליאני = שקר;
+        עבור ב_ע בתוך ב.txs {
+            אם ב_ע.tx_id == מ_ע.tx_id {
+                אושרה = אמת;
+                שבור;
+            }
+        }
+        אם !אושרה {
+            דחוף(ממתינות, מ_ע);
+        }
+    }
+    מצב.mempool = ממתינות;
+
+    // Promote mature quarantined transactions whose 3-block maturation elapsed
+    קדם_הסגר_בלוק(מצב);
+
+    אם ב.header.height > 0 && (ב.header.height % 70) == 0 && מצב.shabbat_mode == "fast" {
+        מצב.shabbat_unlock_ts = זמן_עכשיו() + 30;
+    }
+
+    החזר הצלחה(מצב.height);
+}
+
+פונקציה אם_עודף_מוסכם(קלט : שקל, פלט : שקל, עמלה : שקל) -> שקל {
+    קבוע הוצאה : שקל = פלט + עמלה;
+    אם קלט > הוצאה {
+        החזר קלט - הוצאה;
+    }
+    החזר 0;
+}
+
+פונקציה b_txs_or_self(ב : בלוק) -> רשימה<עסקה> {
+    החזר ב.txs;
+}
+
+פונקציה הצב_בלוק_באינדקס(בלוקים : רשימה<בלוק>, אינד : מספר, ב : בלוק) -> ריק {
+    בלוקים[אינד] = ב;
+}
+
+פונקציה הצב_טענה_במפה(מפה_ט : מפה<מחרוזת, מספר>, מפתח : מחרוזת, ערך : מספר) -> ריק {
+    מפה_ט[מפתח] = ערך;
+}
+
+פונקציה שמור_תמונת_מצב(מצב : מצב_שרשרת) -> תוצאה<מספר, מחרוזת> {
+    אם מצב.data_dir == "" {
+        החזר הצלחה(0);
+    }
+    צור_תיקייה(מצב.data_dir)?;
+    קבוע מפתחות_י : רשימה<מחרוזת> = מפתחות(מצב.utxos);
+    קבוע מפתחות_ת : רשימה<מחרוזת> = מפתחות(מצב.subsidy_claims);
+    משתנה ש : רשימה<מחרוזת> = [
+        "SNAP_V1",
+        למחרוזת(מצב.height),
+        מצב.tip_hash,
+        למחרוזת(מצב.shabbat_unlock_ts),
+        למחרוזת(אורך(מפתחות_י))
+    ];
+    עבור מפ בתוך מפתחות_י {
+        קבוע רש : רשומת_יתרה = מצב.utxos[מפ];
+        דחוף(ש, רש.tx_hash);
+        דחוף(ש, למחרוזת(רש.out_index));
+        דחוף(ש, רש.owner);
+        דחוף(ש, למחרוזת(ערך_שקל(רש.amount)));
+        דחוף(ש, למחרוזת(רש.created_height));
+        דחוף(ש, רש.origin_tag);
+    }
+    דחוף(ש, למחרוזת(אורך(מפתחות_ת)));
+    עבור מפ_ת בתוך מפתחות_ת {
+        דחוף(ש, מפ_ת);
+        דחוף(ש, למחרוזת(מצב.subsidy_claims[מפ_ת]));
+    }
+    כתוב_אטומי(מצב.data_dir + "/state_snapshot.bin", ארוז_בינארי(ש))?;
+    החזר הצלחה(מצב.height);
+}
+
+פונקציה טען_תמונת_מצב(
+    מצב : מצב_שרשרת,
+    בלוקים_טעונים : רשימה<בלוק>,
+    נתיב_תמונה : מחרוזת
+) -> תוצאה<מספר, מחרוזת> {
+    קבוע גולמי : מחרוזת = קרא_קובץ(נתיב_תמונה)?;
+    משתנה ש : רשימה<מחרוזת> = פרוק_בינארי(גולמי)?;
+    אם אורך(ש) < 6 || ש[0] != "SNAP_V1" {
+        החזר שגיאה("ERR_SNAP_FORMAT: Unsupported snapshot header");
+    }
+    קבוע גובה_ת : מספר = המר_למספר(ש[1])?;
+    קבוע גיבוב_קצה_ת : מחרוזת = ש[2];
+    קבוע זמן_שבת_ת : מספר = המר_למספר(ש[3])?;
+    קבוע מס_יתרות : מספר = המר_למספר(ש[4])?;
+    אם גובה_ת < 0 || גובה_ת >= אורך(בלוקים_טעונים) {
+        החזר שגיאה("ERR_SNAP_HEIGHT: Snapshot height out of log range");
+    }
+    אם בלוקים_טעונים[גובה_ת].block_hash != גיבוב_קצה_ת {
+        החזר שגיאה("ERR_SNAP_TIP_MISMATCH: Snapshot tip digest differs from block log");
+    }
+
+    משתנה פ : מספר = 5;
+    אם מס_יתרות < 0 || (פ + (מס_יתרות * 6)) >= אורך(ש) {
+        החזר שגיאה("ERR_SNAP_TRUNCATED: Truncated UTXO section");
+    }
+    משתנה יתרות_ט : מפה<מחרוזת, רשומת_יתרה> = מפה<מחרוזת, רשומת_יתרה>();
+    משתנה מ : מספר = 0;
+    כל_עוד מ < מס_יתרות {
+        קבוע מז : מחרוזת = ש[פ];
+        קבוע אינ : מספר = המר_למספר(ש[פ + 1])?;
+        קבוע בעל : מחרוזת = ש[פ + 2];
+        קבוע סכום_אג : מספר = המר_למספר(ש[פ + 3])?;
+        קבוע גוב_י : מספר = המר_למספר(ש[פ + 4])?;
+        קבוע תג : מחרוזת = ש[פ + 5];
+        קבוע רש : רשומת_יתרה = רשומת_יתרה {
+            tx_hash: מז,
+            out_index: אינ,
+            owner: בעל,
+            amount: צור_שקל(סכום_אג),
+            created_height: גוב_י,
+            origin_tag: תג,
+        };
+        שמור_יתרה_במפה(יתרות_ט, מפתח_יתרה(מז, אינ), רש);
+        פ = פ + 6;
+        מ = מ + 1;
+    }
+
+    קבוע מס_טענות : מספר = המר_למספר(ש[פ])?;
+    פ = פ + 1;
+    אם מס_טענות < 0 || (פ + (מס_טענות * 2)) != אורך(ש) {
+        החזר שגיאה("ERR_SNAP_CLAIMS_LEN: Malformed subsidy claims section");
+    }
+    משתנה טענות_ט : מפה<מחרוזת, מספר> = מפה<מחרוזת, מספר>();
+    מ = 0;
+    כל_עוד מ < מס_טענות {
+        קבוע גוב_ט : מספר = המר_למספר(ש[פ + 1])?;
+        הצב_טענה_במפה(טענות_ט, ש[פ], גוב_ט);
+        פ = פ + 2;
+        מ = מ + 1;
+    }
+
+    משתנה בלוקים_ת : רשימה<בלוק> = רשימה<בלוק>();
+    משתנה ב_אי : מספר = 0;
+    כל_עוד ב_אי <= גובה_ת {
+        דחוף(בלוקים_ת, בלוקים_טעונים[b_idx_ok(ב_אי)]);
+        ב_אי = ב_אי + 1;
+    }
+
+    מצב.blocks = בלוקים_ת;
+    מצב.utxos = יתרות_ט;
+    מצב.subsidy_claims = טענות_ט;
+    מצב.height = גובה_ת;
+    מצב.tip_hash = גיבוב_קצה_ת;
+    מצב.shabbat_unlock_ts = זמן_שבת_ת;
+    החזר הצלחה(גובה_ת);
+}
+
+פונקציה b_idx_ok(א : מספר) -> מספר {
+    אם א < 0 {
+        החזר 0;
+    }
+    החזר א;
+}
+
+פונקציה הוסף_בלוק_ללוג(מצב : מצב_שרשרת, ב : בלוק) -> תוצאה<מספר, מחרוזת> {
+    אם מצב.data_dir == "" {
+        החזר הצלחה(0);
+    }
+    צור_תיקייה(מצב.data_dir)?;
+    הוסף_רשומה_ממוסגרת(מצב.data_dir + "/blocks.log", ארוז_בלוק(ב))?;
+    אם מצב.height > 0 && (מצב.height % 10) == 0 {
+        שמור_תמונת_מצב(מצב)?;
+    }
+    החזר הצלחה(מצב.height);
+}
+
+פונקציה הוסף_הצבעה_ללוג(מצב : מצב_שרשרת, הצ : הצבעת_מניין) -> תוצאה<מספר, מחרוזת> {
+    אם מצב.data_dir == "" {
+        החזר הצלחה(0);
+    }
+    הוסף_רשומה_ממוסגרת(מצב.data_dir + "/votes.log", ארוז_הצבעת_מניין(הצ))?;
+    החזר הצלחה(1);
+}
+
+פונקציה החל_הצבעת_מניין_טעינה(מצב : מצב_שרשרת, הצ : הצבעת_מניין) -> ריק {
+    אם כתובת_מפתח(הצ.voter_pubkey) != הצ.voter_addr {
+        החזר;
+    }
+    קבוע מטען : מחרוזת = "MINYAN|" + הצ.block_hash + "|" + למחרוזת(הצ.height);
+    אם !אמת_חתימה(הצ.voter_pubkey, מטען, הצ.signature) {
+        החזר;
+    }
+    משתנה מ : מספר = 0;
+    כל_עוד מ < אורך(מצב.blocks) {
+        משתנה ב : בלוק = מצב.blocks[מ];
+        אם ב.block_hash == הצ.block_hash {
+            עבור קיים בתוך ב.minyan_votes {
+                אם קיים.voter_addr == הצ.voter_addr {
+                    החזר;
+                }
+            }
+            דחוף(ב.minyan_votes, הצ);
+            אם אורך(ב.minyan_votes) >= מצב.minyan_size {
+                ב.finalized = אמת;
+            }
+            הצב_בלוק_באינדקס(מצב.blocks, מ, ב);
+            החזר;
+        }
+        מ = מ + 1;
+    }
+}
+
+פונקציה שמור_שרשרת_לדיסק(מצב : מצב_שרשרת) -> תוצאה<מספר, מחרוזת> {
+    אם מצב.data_dir == "" {
+        החזר הצלחה(0);
+    }
+    צור_תיקייה(מצב.data_dir)?;
+    קבוע קובץ_לוג : מחרוזת = מצב.data_dir + "/blocks.log";
+    כתוב_אטומי(קובץ_לוג, "")?;
+    עבור ב בתוך מצב.blocks {
+        הוסף_רשומה_ממוסגרת(קובץ_לוג, ארוז_בלוק(ב))?;
+    }
+
+    קבוע קובץ_הצבעות_לוג : מחרוזת = מצב.data_dir + "/votes.log";
+    כתוב_אטומי(קובץ_הצבעות_לוג, "")?;
+    עבור ב בתוך מצב.blocks {
+        עבור הצ בתוך ב.minyan_votes {
+            הוסף_רשומה_ממוסגרת(קובץ_הצבעות_לוג, ארוז_הצבעת_מניין(הצ))?;
+        }
+    }
+
+    שמור_תמונת_מצב(מצב)?;
+    החזר הצלחה(מצב.height);
+}
+
+פונקציה אתחל_או_טען_שרשרת(הג : הגדרות_צומת) -> תוצאה<מצב_שרשרת, מחרוזת> {
+    משתנה מאמת : מפתח_ארנק = צור_ארנק_מזרע(הג.seed_name);
+    משתנה מקור_ארנק : מחרוזת = "seed:" + אם_ריקה_שנייה(הג.seed_name, "default");
+    אם הג.wallet_file != "" {
+        מאמת = טען_או_צור_קובץ_ארנק_עם_סיסמה(הג.wallet_file, הג.wallet_password)?;
+        מקור_ארנק = "wallet:" + הג.wallet_file;
+    }
+
+    משתנה מצב : מצב_שרשרת = צור_מצב_התחלתי_עם_מאמת(הג, מאמת, מקור_ארנק);
+    אם הג.data_dir == "" {
+        החזר הצלחה(מצב);
+    }
+
+    קבוע קובץ_לוג : מחרוזת = הג.data_dir + "/blocks.log";
+    קבוע קובץ_תמונה : מחרוזת = הג.data_dir + "/state_snapshot.bin";
+    קבוע קובץ_הצבעות_לוג : מחרוזת = הג.data_dir + "/votes.log";
+    קבוע קובץ_ישן : מחרוזת = הג.data_dir + "/blocks.bin";
+
+    אם !קיים_קובץ(קובץ_לוג) {
+        אם קיים_קובץ(קובץ_ישן) {
+            // Migrate legacy blocks.bin to append-only blocks.log + state_snapshot.bin
+            קבוע תוכן : מחרוזת = קרא_קובץ(קובץ_ישן)?;
+            משתנה שורות_בלוקים : רשימה<מחרוזת> = פרוק_בינארי(תוכן)?;
+            משתנה א : מספר = 1;
+            כל_עוד א < אורך(שורות_בלוקים) {
+                קבוע ב : בלוק = פרוק_בלוק(שורות_בלוקים[א])?;
+                אמת_והחל_בלוק(מצב, ב)?;
+                א = א + 1;
+            }
+            קבוע קובץ_הצבעות_ישן : מחרוזת = הג.data_dir + "/votes.bin";
+            אם קיים_קובץ(קובץ_הצבעות_ישן) {
+                קבוע ת_הצ_תוצ : תוצאה<מחרוזת, מחרוזת> = קרא_קובץ(קובץ_הצבעות_ישן);
+                התאם ת_הצ_תוצ {
+                    הצלחה(ת_הצ) => {
+                        משתנה ש_הצ : רשימה<מחרוזת> = פרוק_בינארי(ת_הצ)?;
+                        עבור פ_הצ בתוך ש_הצ {
+                            קבוע הצ_פ : תוצאה<הצבעת_מניין, מחרוזת> = פרוק_הצבעת_מניין(פ_הצ);
+                            התאם הצ_פ {
+                                הצלחה(הצ) => { החל_הצבעת_מניין_טעינה(מצב, הצ); },
+                                שגיאה(_) => {},
+                            }
+                        }
+                    },
+                    שגיאה(_) => {},
+                }
+            }
+            שמור_שרשרת_לדיסק(מצב)?;
+            החזר הצלחה(מצב);
+        }
+        שמור_שרשרת_לדיסק(מצב)?;
+        החזר הצלחה(מצב);
+    }
+
+    // Fast path: load blocks.log and restore from state_snapshot.bin when valid
+    קבוע רשומות_גולמיות : רשימה<מחרוזת> = קרא_רשומות_ממוסגרות(קובץ_לוג)?;
+    משתנה בלוקים_טעונים : רשימה<בלוק> = רשימה<בלוק>();
+    עבור רש בתוך רשומות_גולמיות {
+        קבוע ב : בלוק = פרוק_בלוק(רש)?;
+        דחוף(בלוקים_טעונים, ב);
+    }
+    אם אורך(בלוקים_טעונים) == 0 {
+        שמור_שרשרת_לדיסק(מצב)?;
+        החזר הצלחה(מצב);
+    }
+    אם בלוקים_טעונים[0].block_hash != מצב.blocks[0].block_hash {
+        החזר שגיאה("ERR_STORAGE_GENESIS_MISMATCH: Stored ledger genesis hash differs from node network_id");
+    }
+
+    משתנה התחלת_שחזור : מספר = 1;
+    אם קיים_קובץ(קובץ_תמונה) {
+        קבוע תמונת_תוצ : תוצאה<מספר, מחרוזת> = טען_תמונת_מצב(מצב, בלוקים_טעונים, קובץ_תמונה);
+        התאם תמונת_תוצ {
+            הצלחה(גובה_תמונה) => {
+                התחלת_שחזור = גובה_תמונה + 1;
+            },
+            שגיאה(_) => {
+                התחלת_שחזור = 1;
+            },
+        }
+    }
+
+    משתנה א : מספר = התחלת_שחזור;
+    כל_עוד א < אורך(בלוקים_טעונים) {
+        אמת_והחל_בלוק(מצב, בלוקים_טעונים[א])?;
+        א = א + 1;
+    }
+
+    אם קיים_קובץ(קובץ_הצבעות_לוג) {
+        קבוע רשומות_הצ : רשימה<מחרוזת> = קרא_רשומות_ממוסגרות(קובץ_הצבעות_לוג)?;
+        עבור פ_הצ בתוך רשומות_הצ {
+            קבוע הצ_פ : תוצאה<הצבעת_מניין, מחרוזת> = פרוק_הצבעת_מניין(פ_הצ);
+            התאם הצ_פ {
+                הצלחה(הצ) => { החל_הצבעת_מניין_טעינה(מצב, הצ); },
+                שגיאה(_) => {},
+            }
+        }
+    }
+    החזר הצלחה(מצב);
+}
+
+פונקציה אם_ריקה_שנייה(ר : מחרוזת, גיבוי : מחרוזת) -> מחרוזת {
+    אם ר != "" {
+        החזר ר;
+    }
+    החזר גיבוי;
+}
+
+פונקציה שחזר_מצב_מתוך_רשימה(מצב_בסיס : מצב_שרשרת, עד_אינדקס : מספר) -> תוצאה<מצב_שרשרת, מחרוזת> {
+    קבוע הג_בסיס : הגדרות_צומת = הגדרות_צומת {
+        bind_host: "0.0.0.0",
+        public_host: "",
+        port: 0,
+        bootstrap_peer: "",
+        data_dir: "",
+        minyan_size: מצב_בסיס.minyan_size,
+        shabbat_mode: מצב_בסיס.shabbat_mode,
+        difficulty_bits: מצב_בסיס.difficulty_bits,
+        seed_name: "genesis_validator",
+        network_id: מצב_בסיס.network_id,
+        enable_upnp: שקר,
+        web_port: 0,
+        wallet_file: "",
+        wallet_password: "",
+        web_dir: "",
+        relay_peer: "",
+        enable_stun: שקר,
+        seed_url: "",
+    };
+    משתנה משוחזר : מצב_שרשרת = צור_מצב_התחלתי(הג_בסיס);
+    משוחזר.data_dir = מצב_בסיס.data_dir;
+    משוחזר.validator_seed = מצב_בסיס.validator_seed;
+    משוחזר.validator_pubkey = מצב_בסיס.validator_pubkey;
+    משוחזר.validator_addr = מצב_בסיס.validator_addr;
+    משוחזר.wallet_source = מצב_בסיס.wallet_source;
+    משתנה א : מספר = 1;
+    כל_עוד א <= עד_אינדקס && א < אורך(מצב_בסיס.blocks) {
+        אמת_והחל_בלוק(משוחזר, מצב_בסיס.blocks[א])?;
+        א = א + 1;
+    }
+    החזר הצלחה(משוחזר);
+}
+
+// Pipe-delimited history record format:
+// height|timestamp|tx_id|tx_type|direction|amount_agr|settled_fee_agr|counterparty|finalized_flag
+פונקציה אסוף_היסטוריית_כתובת(מצב : מצב_שרשרת, כתובת : מחרוזת, מגבלה : מספר) -> רשימה<מחרוזת> {
+    משתנה מקס_תוצאות : מספר = מגבלה;
+    אם מקס_תוצאות <= 0 {
+        מקס_תוצאות = 20;
+    }
+    אם מקס_תוצאות > 100 {
+        מקס_תוצאות = 100;
+    }
+
+    משתנה רשומות : רשימה<מחרוזת> = רשימה<מחרוזת>();
+    משתנה אינד_ב : מספר = אורך(מצב.blocks) - 1;
+    כל_עוד אינד_ב >= 0 && אורך(רשומות) < מקס_תוצאות {
+        קבוע ב : בלוק = מצב.blocks[אינד_ב];
+        משתנה סופי_טקסט : מחרוזת = "TENTATIVE";
+        אם ב.finalized {
+            סופי_טקסט = "FINALIZED";
+        }
+        משתנה אינד_ע : מספר = אורך(ב.txs) - 1;
+        כל_עוד אינד_ע >= 0 && אורך(רשומות) < מקס_תוצאות {
+            קבוע ע : עסקה = ב.txs[אינד_ע];
+            אם ע.tx_type == "COINBASE" || ע.tx_type == "MAASER" || ע.tx_type == "SUBSIDY" {
+                משתנה ס_מערכת : שקל = 0;
+                עבור פל בתוך ע.outputs {
+                    אם פל.recipient == כתובת {
+                        ס_מערכת = ס_מערכת + פל.amount;
+                    }
+                }
+                אם ס_מערכת > 0 {
+                    משתנה כיוון_מ : מחרוזת = "REWARD";
+                    אם ע.tx_type == "MAASER" {
+                        כיוון_מ = "MAASER";
+                    } אחרת אם ע.tx_type == "SUBSIDY" {
+                        כיוון_מ = "SUBSIDY";
+                    }
+                    דחוף(
+                        רשומות,
+                        למחרוזת(ב.header.height) + "|" +
+                        למחרוזת(b_ts(ב)) + "|" +
+                        ע.tx_id + "|" +
+                        ע.tx_type + "|" +
+                        כיוון_מ + "|" +
+                        למחרוזת(ערך_שקל(ס_מערכת)) + "|0|PROTOCOL|" +
+                        סופי_טקסט
+                    );
+                }
+            } אחרת אם ע.tx_type == "איחוד_אבק" || ע.tx_type == "DUST_CONSOLIDATION" {
+                אם אורך(ע.outputs) > 0 && ע.outputs[0].recipient == כתובת {
+                    דחוף(
+                        רשומות,
+                        למחרוזת(ב.header.height) + "|" +
+                        למחרוזת(b_ts(ב)) + "|" +
+                        ע.tx_id + "|DUST_CONSOLIDATION|SELF|" +
+                        למחרוזת(ערך_שקל(ע.outputs[0].amount)) + "|0|" +
+                        כתובת + "|" +
+                        סופי_טקסט
+                    );
+                }
+            } אחרת {
+                משתנה שולח_כתובת : מחרוזת = "";
+                אם אורך(ע.sender_pubkey) == 64 {
+                    שולח_כתובת = כתובת_מפתח(ע.sender_pubkey);
+                }
+                משתנה נכנס_אלי : שקל = 0;
+                משתנה יוצא_לאחרים : שקל = 0;
+                משתנה יעד_ראשי : מחרוזת = "";
+                עבור פל בתוך ע.outputs {
+                    אם פל.recipient == כתובת {
+                        נכנס_אלי = נכנס_אלי + פל.amount;
+                    } אחרת {
+                        יוצא_לאחרים = יוצא_לאחרים + פל.amount;
+                        אם יעד_ראשי == "" {
+                            יעד_ראשי = פל.recipient;
+                        }
+                    }
+                }
+                אם שולח_כתובת == כתובת {
+                    אם יוצא_לאחרים > 0 {
+                        דחוף(
+                            רשומות,
+                            למחרוזת(ב.header.height) + "|" +
+                            למחרוזת(b_ts(ב)) + "|" +
+                            ע.tx_id + "|" +
+                            ע.tx_type + "|OUT|" +
+                            למחרוזת(ערך_שקל(יוצא_לאחרים)) + "|" +
+                            למחרוזת(ערך_שקל(ע.settled_fee)) + "|" +
+                            יעד_ראשי + "|" +
+                            סופי_טקסט
+                        );
+                    } אחרת אם נכנס_אלי > 0 {
+                        דחוף(
+                            רשומות,
+                            למחרוזת(ב.header.height) + "|" +
+                            למחרוזת(b_ts(ב)) + "|" +
+                            ע.tx_id + "|" +
+                            ע.tx_type + "|SELF|" +
+                            למחרוזת(ערך_שקל(נכנס_אלי)) + "|" +
+                            למחרוזת(ערך_שקל(ע.settled_fee)) + "|" +
+                            כתובת + "|" +
+                            סופי_טקסט
+                        );
+                    }
+                } אחרת אם נכנס_אלי > 0 {
+                    משתנה מקור_טקסט : מחרוזת = שולח_כתובת;
+                    אם מקור_טקסט == "" {
+                        מקור_טקסט = "UNKNOWN";
+                    }
+                    דחוף(
+                        רשומות,
+                        למחרוזת(ב.header.height) + "|" +
+                        למחרוזת(b_ts(ב)) + "|" +
+                        ע.tx_id + "|" +
+                        ע.tx_type + "|IN|" +
+                        למחרוזת(ערך_שקל(נכנס_אלי)) + "|" +
+                        למחרוזת(ערך_שקל(ע.settled_fee)) + "|" +
+                        מקור_טקסט + "|" +
+                        סופי_טקסט
+                    );
+                }
+            }
+            אינד_ע = אינד_ע - 1;
+        }
+        אינד_ב = אינד_ב - 1;
+    }
+    החזר רשומות;
+}
+
+פונקציה b_ts(ב : בלוק) -> מספר {
+    החזר ב.header.timestamp;
+}

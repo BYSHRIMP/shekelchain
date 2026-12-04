@@ -1,0 +1,11 @@
+﻿/target/
+/sim_cluster/
+/tmp_*/
+shekeldata_*/
+dist/shekeldata_*/
+dist/shekeld.exe
+*.key
+*.cfg
+*.log
+*.cache
+*.zip

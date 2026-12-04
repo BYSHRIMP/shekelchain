@@ -1,0 +1,57 @@
+ShekelChain v2.2.0 (Windows 64-bit Standalone Release)
+======================================================
+
+Requirements:
+- 64-bit Windows 10 / 11 (no external DLLs or C++ runtimes required).
+- Extract the entire archive into a regular folder (for example, C:\ShekelChain) before running.
+
+1. Verify Release Integrity (Optional)
+--------------------------------------
+Open PowerShell in this folder and run:
+    .\verify_release.ps1
+Expected output: RELEASE_INTEGRITY_VERIFIED
+
+2. Zero-Invite Launch & Automatic Seed Discovery
+------------------------------------------------
+Double-click:
+    ShekelChain.bat
+This automatically creates/loads .\shekel_wallet.key, reads public bootstrap seeds and
+relays from .\seeds.txt and your persistent peer cache (<data_dir>\peers.cache), attempts
+UPnP/STUN discovery, and opens the Web Treasury Console in your browser.
+
+To connect everyone automatically without manual invite codes:
+- Put a SEED_URL=https://... (for example, a GitHub Gist or Raw file), DNS_SEED=, PEER=,
+  or RELAY= line inside .\seeds.txt.
+- Every running node also serves a live seed manifest at http://<host>:<web_port>/api/seeds.
+
+3. Manual Join (Seed URL, Invite Code, or CGNAT Relay)
+------------------------------------------------------
+Double-click:
+    Join_Network.bat
+Supply a Seed Manifest URL, a SHEKEL-INVITE/... code, and/or a CGNAT Relay HOST:PORT.
+Your node will connect, sync, mine rewards directly to .\shekel_wallet.key, and cache
+discovered peers automatically for subsequent launches.
+
+4. Getting Initial Coins
+------------------------
+- Click "Claim 5 AGR Tzedakah" in the Web GUI (available for 0-balance accounts;
+  confirms after a 3-block quarantine).
+- Or mine blocks directly to your wallet (50.00 SHK fixed reward per mined block).
+- Or share your SHK1... address from the Web GUI so another participant can send you SHK.
+
+5. Securing Your Wallet with a Password
+---------------------------------------
+Keep your .\shekel_wallet.key file safe and never share it. To encrypt it with a password:
+    .\shekeld.exe wallet encrypt --file .\shekel_wallet.key --password <YOUR_PASSWORD>
+
+6. Console / CLI Mode
+---------------------
+For the interactive text console without the browser launcher:
+    .\ShekelChain.bat menu
+For full CLI help:
+    .\shekeld.exe --help
+    .\shekeld.exe version
+
+Note on Windows Defender / Firewall:
+If Windows Firewall prompts when starting shekeld.exe, allow access on private networks
+so peers can exchange blocks and transactions.

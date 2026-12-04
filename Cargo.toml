@@ -1,0 +1,11 @@
+[package]
+name = "jewppc"
+version = "1.0.0"
+edition = "2021"
+description = "ISO-grade Jew++ compiler toolchain (jewppc) targeting C++20 native binaries"
+
+[[bin]]
+name = "jewppc"
+path = "compiler/src/main.rs"
+
+[dependencies]

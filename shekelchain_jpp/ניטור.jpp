@@ -1,0 +1,169 @@
+// Minyan Quorum Finality, Shabbat Temporal Governance Lock & Hypochondria Telemetry Engine
+// Module: shekelchain_jpp/ניטור.jpp
+
+כלול "crypto.jpp";
+כלול "ledger.jpp";
+
+// --- Minyan Finality Protocol ---
+
+פונקציה בנה_הצבעת_מניין(
+    מזהה_בלוק : מחרוזת,
+    גובה : מספר,
+    מפתח_פרטי : מחרוזת,
+    מפתח_פומבי : מחרוזת,
+    כתובת : מחרוזת
+) -> הצבעת_מניין {
+    קבוע מטען : מחרוזת = "MINYAN|" + מזהה_בלוק + "|" + למחרוזת(גובה);
+    החזר הצבעת_מניין {
+        block_hash: מזהה_בלוק,
+        height: גובה,
+        voter_addr: כתובת,
+        voter_pubkey: מפתח_פומבי,
+        signature: חתום(מפתח_פרטי, מטען),
+    };
+}
+
+פונקציה אמת_הצבעת_מניין(הצ : הצבעת_מניין) -> בוליאני {
+    אם כתובת_מפתח(הצ.voter_pubkey) != הצ.voter_addr {
+        החזר שקר;
+    }
+    קבוע מטען : מחרוזת = "MINYAN|" + הצ.block_hash + "|" + למחרוזת(הצ.height);
+    החזר אמת_חתימה(הצ.voter_pubkey, מטען, הצ.signature);
+}
+
+פונקציה החל_הצבעת_מניין(מצב : מצב_שרשרת, הצ : הצבעת_מניין) -> תוצאה<מחרוזת, מחרוזת> {
+    אם !אמת_הצבעת_מניין(הצ) {
+        החזר שגיאה("ERR_INVALID_MINYAN_VOTE: Ed25519 signature verification failed on MinyanVote");
+    }
+    משתנה מ : מספר = 0;
+    כל_עוד מ < אורך(מצב.blocks) {
+        משתנה ב : בלוק = מצב.blocks[מ];
+        אם ב.block_hash == הצ.block_hash {
+            עבור קיים בתוך ב.minyan_votes {
+                אם קיים.voter_addr == הצ.voter_addr {
+                    קבוע ספירה : מספר = אורך(ב.minyan_votes);
+                    אם ספירה >= מצב.minyan_size {
+                        החזר הצלחה("MINYAN_READY (" + למחרוזת(ספירה) + "/" + למחרוזת(מצב.minyan_size) + ")");
+                    }
+                    החזר הצלחה("WAITING_FOR_MINYAN (" + למחרוזת(ספירה) + "/" + למחרוזת(מצב.minyan_size) + ")");
+                }
+            }
+            דחוף(ב.minyan_votes, הצ);
+            קבוע ספירה_חדשה : מספר = אורך(ב.minyan_votes);
+            אם ספירה_חדשה >= מצב.minyan_size {
+                ב.finalized = אמת;
+            }
+            עדכן_בלוק_ברשימה(מצב.blocks, מ, ב);
+            אם ב.finalized {
+                החזר הצלחה("MINYAN_READY (" + למחרוזת(ספירה_חדשה) + "/" + למחרוזת(מצב.minyan_size) + ")");
+            }
+            החזר הצלחה("WAITING_FOR_MINYAN (" + למחרוזת(ספירה_חדשה) + "/" + למחרוזת(מצב.minyan_size) + ")");
+        }
+        מ = מ + 1;
+    }
+    החזר שגיאה("ERR_UNKNOWN_BLOCK_VOTE: Vote references block hash absent from local chain");
+}
+
+פונקציה עדכן_בלוק_ברשימה(בלוקים : רשימה<בלוק>, אינדקס : מספר, ב : בלוק) -> ריק {
+    בלוקים[אינדקס] = ב;
+}
+
+// --- Shabbat Temporal Governance ---
+
+פונקציה בדוק_שבת_בזמן(מצב : מצב_שרשרת, חותמת_זמן : מספר) -> בוליאני {
+    אם מצב.shabbat_mode == "off" {
+        החזר שקר;
+    }
+    אם מצב.shabbat_mode == "strict" {
+        החזר שעת_שבת_UTC(חותמת_זמן);
+    }
+    // "fast" mode: lock on every 70th block for 30 seconds or during UTC Friday/Saturday window?
+    // Under fast mode tests run independent of host weekday; epoch 70-block lock controls freeze.
+    אם חותמת_זמן < מצב.shabbat_unlock_ts {
+        החזר אמת;
+    }
+    החזר שקר;
+}
+
+פונקציה אכוף_שבת_עסקה(מצב : מצב_שרשרת, חותמת_זמן : מספר) -> תוצאה<מספר, מחרוזת> {
+    אם בדוק_שבת_בזמן(מצב, חותמת_זמן) {
+        החזר שגיאה("ERR_TEMPORAL_SHABBAT_LOCK_ACTIVE: Write/mempool state mutation suspended during Shabbat governance epoch");
+    }
+    החזר הצלחה(0);
+}
+
+// --- Hypochondria Hardware Telemetry & Emergency Tzava'ah Snapshot ---
+
+פונקציה נתח_היפוכונדריה_בערכים(
+    מצב : מצב_שרשרת,
+    טמפ_עשיריות : מספר,
+    עומס_עשיריות : מספר
+) -> דוח_בריאות {
+    קבוע סף : מספר = סף_היפוכונדריה_עשיריות();
+    אם טמפ_עשיריות < סף && עומס_עשיריות < סף {
+        החזר דוח_בריאות {
+            triggered: שקר,
+            temp_tenths: טמפ_עשיריות,
+            load_tenths: עומס_עשיריות,
+            status_code: "STATE_NOMINAL",
+            tzavaah_payload: "",
+            tzavaah_sig: "",
+            backup_path: "",
+        };
+    }
+
+    // Threshold 37.1C or 37.1% exceeded: construct signed Tzava'ah Snapshot & flush disk backup
+    קבוע גיבוב_קצה : מחרוזת = מצב.tip_hash;
+    קבוע אזהרה : מחרוזת = "STATE_CRITICAL_HYPOCHONDRIA_WARNING";
+    קבוע צוואה_שדות : מחרוזת = ארוז_בינארי([
+        "TZAVAAH_SNAPSHOT",
+        מצב.validator_addr,
+        למחרוזת(מצב.height),
+        גיבוב_קצה,
+        למחרוזת(טמפ_עשיריות),
+        למחרוזת(עומס_עשיריות),
+        למחרוזת(אורך(מצב.utxos))
+    ]);
+    קבוע גיבוב_צוואה : מחרוזת = בלייק3(צוואה_שדות);
+    קבוע חתימת_צוואה : מחרוזת = חתום(מצב.validator_seed, גיבוב_צוואה);
+    קבוע נתיב_גיבוי : מחרוזת = אם_נתיב_גיבוי(מצב.data_dir);
+
+    מצב.last_hypochondria_warning = אזהרה;
+    מצב.last_tzavaah_sig = חתימת_צוואה;
+
+    אם נתיב_גיבוי != "" {
+        קבוע תמונת_גיבוי : מחרוזת = אזהרה
+            + "|HEIGHT=" + למחרוזת(מצב.height)
+            + "|TIP=" + גיבוב_קצה
+            + "|TEMP_TENTHS=" + למחרוזת(טמפ_עשיריות)
+            + "|LOAD_TENTHS=" + למחרוזת(עומס_עשיריות)
+            + "|SIG=" + חתימת_צוואה;
+        אם מצב.data_dir != "" {
+            צור_תיקייה(מצב.data_dir);
+        }
+        כתוב_אטומי(נתיב_גיבוי, תמונת_גיבוי);
+    }
+
+    החזר דוח_בריאות {
+        triggered: אמת,
+        temp_tenths: טמפ_עשיריות,
+        load_tenths: עומס_עשיריות,
+        status_code: אזהרה,
+        tzavaah_payload: גיבוב_צוואה,
+        tzavaah_sig: חתימת_צוואה,
+        backup_path: נתיב_גיבוי,
+    };
+}
+
+פונקציה בדוק_היפוכונדריה(מצב : מצב_שרשרת) -> דוח_בריאות {
+    קבוע טמפ : מספר = טמפרטורת_מעבד_עשיריות();
+    קבוע עומס : מספר = עומס_מעבד_עשיריות();
+    החזר נתח_היפוכונדריה_בערכים(מצב, טמפ, עומס);
+}
+
+פונקציה אם_נתיב_גיבוי(תיקייה : מחרוזת) -> מחרוזת {
+    אם תיקייה == "" {
+        החזר "";
+    }
+    החזר תיקייה + "/tzavaah_emergency.bak";
+}

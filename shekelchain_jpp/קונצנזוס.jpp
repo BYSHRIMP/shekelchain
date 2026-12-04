@@ -1,0 +1,238 @@
+// Proof-of-Gematria Consensus Engine, Reverse Fee Auction & Fork Scoring
+// Module: shekelchain_jpp/קונצנזוס.jpp
+
+כלול "crypto.jpp";
+כלול "כלכלה.jpp";
+כלול "אבטחה.jpp";
+כלול "ledger.jpp";
+
+פונקציה חשב_ציון_בלוק(ספירת_עסקאות : מספר, ממוצע_עמלה : שקל) -> מספר {
+    קבוע עמלה_אג : מספר = ערך_שקל(ממוצע_עמלה);
+    אם ספירת_עסקאות <= 0 {
+        החזר 0;
+    }
+    אם עמלה_אג <= 0 {
+        החזר ספירת_עסקאות * 1000;
+    }
+    החזר (ספירת_עסקאות * 1000) / עמלה_אג;
+}
+
+פונקציה צור_הצעת_נגד(
+    ע : עסקה,
+    מזהה_מאמת : מחרוזת,
+    מפתח_ציבורי_מאמת : מחרוזת,
+    מפתח_פרטי_מאמת : מחרוזת,
+    עמלה_מוצעת : שקל
+) -> תוצאה<הצעת_נגד, מחרוזת> {
+    אם עמלה_מוצעת >= ע.initial_fee_bid {
+        החזר שגיאה("ERR_TRAGIC_FULL_PRICE_TX: CounterOffer must undercut initial_fee_bid by at least 1 AGR");
+    }
+    אם עמלה_מוצעת < ע.min_fee {
+        החזר שגיאה("ERR_FEE_BELOW_MIN: CounterOffer violates min_fee floor");
+    }
+    אם עמלה_מוצעת > ע.chutzpah_ceiling {
+        החזר שגיאה("ERR_CHUTZPAH_CEILING_EXCEEDED: CounterOffer exceeds chutzpah_ceiling");
+    }
+    קבוע מטען : מחרוזת = "OFFER|" + ע.tx_id + "|" + מזהה_מאמת + "|" + למחרוזת(ערך_שקל(עמלה_מוצעת));
+    קבוע חת : מחרוזת = חתום(מפתח_פרטי_מאמת, מטען);
+    החזר הצלחה(הצעת_נגד {
+        tx_id: ע.tx_id,
+        validator_addr: מזהה_מאמת,
+        validator_pubkey: מפתח_ציבורי_מאמת,
+        proposed_fee: עמלה_מוצעת,
+        signature: חת,
+    });
+}
+
+פונקציה קבע_עמלת_מכרז(ע : עסקה, הצעות : מפה<מחרוזת, הצעת_נגד>) -> שקל {
+    משתנה זוכה : שקל = ע.initial_fee_bid;
+    אם מכיל(הצעות, ע.tx_id) {
+        קבוע הצ : הצעת_נגד = הצעות[ע.tx_id];
+        אם הצ.proposed_fee < זוכה && הצ.proposed_fee >= ע.min_fee && הצ.proposed_fee <= ע.chutzpah_ceiling {
+            זוכה = הצ.proposed_fee;
+        }
+    }
+    // Enforce mandatory at-least-1 AGR fee negotiation discount on standard transfers
+    אם זוכה == ע.initial_fee_bid && ע.initial_fee_bid > ע.min_fee {
+        משתנה יעד : שקל = ע.min_fee + ((ע.initial_fee_bid - ע.min_fee) / 2);
+        אם יעד >= ע.initial_fee_bid {
+            יעד = ע.initial_fee_bid - 1;
+        }
+        זוכה = יעד;
+    }
+    החזר זוכה;
+}
+
+// Proof-of-Gematria solver utilizing Tea-Bag Object Pool zero-scrubbed scratch memory
+פונקציה כרה_גימטריה(
+    כותרת_ראשונית : כותרת_בלוק,
+    מפתח_פרטי_מאמת : מחרוזת
+) -> תוצאה<כותרת_בלוק, מחרוזת> {
+    // Allocate reusable scratch buffer under Tea-Bag Pool enforcement
+    משתנה לוח = מחזר_כשר[מספר; 4];
+    משתנה כותרת : כותרת_בלוק = כותרת_ראשונית;
+    משתנה נ : מספר = 0;
+    כל_עוד נ < 500000 {
+        כותרת.nonce = נ;
+        קבוע גיבוב : מחרוזת = גיבוב_כותרת_בלוק(כותרת);
+        לוח[0] = נ;
+        לוח[1] = סכום_גימטריה_גיבוב(גיבוב);
+        אם אמת_גימטריה_גיבוב(גיבוב, כותרת.difficulty_bits) {
+            לוח[2] = לוח[1] % 'חי';
+            לוח[3] = 1;
+            לנקות לוח;
+            החזר הצלחה(כותרת);
+        }
+        נ = נ + 1;
+    }
+    לנקות לוח;
+    החזר שגיאה("ERR_MINING_TIMEOUT: Exhausted nonce search horizon without Proof-of-Gematria solution");
+}
+
+פונקציה בנה_וכרה_בלוק_מועמד(מצב : מצב_שרשרת) -> תוצאה<בלוק, מחרוזת> {
+    קבוע גובה_חדש : מספר = מצב.height + 1;
+    משתנה עסקאות_בלוק : רשימה<עסקה> = רשימה<עסקה>();
+    משתנה הצעות_בלוק : רשימה<הצעת_נגד> = רשימה<הצעת_נגד>();
+    משתנה סהכ_עמלות : שקל = 0;
+    משתנה ספירה_מוסדרות : מספר = 0;
+
+    // 1. Collect mempool transactions, filtering stale/conflicting UTXOs, and run Reverse Fee Auction
+    משתנה בוזבזו_בבלוק : מפה<מחרוזת, בוליאני> = מפה<מחרוזת, בוליאני>();
+    משתנה ממפול_נקי : רשימה<עסקה> = רשימה<עסקה>();
+    עבור ע_מקור בתוך מצב.mempool {
+        משתנה ע : עסקה = ע_מקור;
+        משתנה כשר_לבלוק : בוליאני = אמת;
+        אם ע.tx_type != "COINBASE" && ע.tx_type != "MAASER" {
+            עבור קל בתוך ע.inputs {
+                קבוע מפ_י : מחרוזת = מפתח_יתרה(קל.tx_hash, קל.out_index);
+                אם !מכיל(מצב.utxos, מפ_י) || מכיל(בוזבזו_בבלוק, מפ_י) {
+                    כשר_לבלוק = שקר;
+                    שבור;
+                }
+            }
+        }
+        אם !כשר_לבלוק {
+            המשך;
+        }
+        אם ע.tx_type != "COINBASE" && ע.tx_type != "MAASER" {
+            עבור קל בתוך ע.inputs {
+                בוזבזו_בבלוק[מפתח_יתרה(קל.tx_hash, קל.out_index)] = אמת;
+            }
+        }
+        דחוף(ממפול_נקי, ע_מקור);
+        אם ע.tx_type == "TRANSFER" {
+            קבוע עמלה_מוסכמת : שקל = קבע_עמלת_מכרז(ע, מצב.counter_offers);
+            אם עמלה_מוסכמת == ע.initial_fee_bid {
+                המשך;
+            }
+            ע.settled_fee = עמלה_מוסכמת;
+            סהכ_עמלות = סהכ_עמלות + ע.settled_fee;
+            ספירה_מוסדרות = ספירה_מוסדרות + 1;
+            משתנה הצ_תוצ : תוצאה<הצעת_נגד, מחרוזת> = צור_הצעת_נגד(
+                ע,
+                מצב.validator_addr,
+                מצב.validator_pubkey,
+                מצב.validator_seed,
+                עמלה_מוסכמת
+            );
+            התאם הצ_תוצ {
+                הצלחה(הצ) => { דחוף(הצעות_בלוק, הצ); },
+                שגיאה(_) => {},
+            }
+        }
+        דחוף(עסקאות_בלוק, ע);
+    }
+    מצב.mempool = ממפול_נקי;
+
+    // 2. Optionally run DustCollector for validator address if >= 2 dust UTXOs exist
+    קבוע אבק_תוצ : תוצאה<עסקה, מחרוזת> = סרוק_ואחד_אבק(מצב, מצב.validator_addr, מצב.validator_seed);
+    התאם אבק_תוצ {
+        הצלחה(ע_אבק) => { דחוף(עסקאות_בלוק, ע_אבק); },
+        שגיאה(_) => {},
+    }
+
+    // 3. Accumulate any Demurrage decay on spent inputs in candidate txs
+    משתנה סהכ_דמוראז : שקל = 0;
+    עבור ע בתוך עסקאות_בלוק {
+        אם ע.tx_type == "TRANSFER" {
+            עבור קל בתוך ע.inputs {
+                קבוע מפ : מחרוזת = מפתח_יתרה(קל.tx_hash, קל.out_index);
+                אם מכיל(מצב.utxos, מפ) {
+                    סהכ_דמוראז = סהכ_דמוראז + חשב_דמוראז(מצב.utxos[מפ], גובה_חדש);
+                }
+            }
+        }
+    }
+
+    קבוע בריכת_עמלות : שקל = סהכ_עמלות + סהכ_דמוראז;
+    קבוע מעשר : שקל = חשב_מעשר_חובה(בריכת_עמלות);
+    משתנה עמלות_לכורה : שקל = 0;
+    אם בריכת_עמלות >= מעשר {
+        עמלות_לכורה = בריכת_עמלות - מעשר;
+    }
+
+    // 4. Construct COINBASE + mandatory MAASER output
+    משתנה ע_בסיס : עסקה = עסקה {
+        tx_id: "",
+        tx_type: "COINBASE",
+        inputs: רשימה<קלט_עסקה>(),
+        outputs: [פלט_עסקה { recipient: מצב.validator_addr, amount: תגמול_כורה_קבוע() + עמלות_לכורה }],
+        initial_fee_bid: 0,
+        min_fee: 0,
+        chutzpah_ceiling: 0,
+        settled_fee: 0,
+        antispam_nonce: 0,
+        sender_pubkey: מצב.validator_pubkey,
+        signature: "COINBASE",
+        note: "COINBASE_H_" + למחרוזת(גובה_חדש),
+    };
+    ע_בסיס.tx_id = גיבוב_גוף_עסקה(ע_בסיס);
+
+    משתנה סופי_עסקאות : רשימה<עסקה> = [ע_בסיס];
+    עבור ע בתוך עסקאות_בלוק {
+        דחוף(סופי_עסקאות, ע);
+    }
+    אם מעשר > 0 {
+        דחוף(סופי_עסקאות, בנה_עסקת_מעשר(גובה_חדש, מעשר));
+    }
+
+    משתנה ממוצע_עמלה : שקל = 0;
+    אם ספירה_מוסדרות > 0 {
+        ממוצע_עמלה = סהכ_עמלות / צור_שקל(ספירה_מוסדרות);
+    }
+    קבוע ציון : מספר = חשב_ציון_בלוק(אורך(סופי_עסקאות), ממוצע_עמלה);
+    קבוע מרקל : מחרוזת = חשב_שורש_מרקל(סופי_עסקאות);
+    קבוע כת_ראשונית : כותרת_בלוק = כותרת_בלוק {
+        height: גובה_חדש,
+        prev_hash: מצב.tip_hash,
+        merkle_root: מרקל,
+        timestamp: זמן_עכשיו(),
+        validator_addr: מצב.validator_addr,
+        validator_pubkey: מצב.validator_pubkey,
+        difficulty_bits: מצב.difficulty_bits,
+        nonce: 0,
+        tx_count: אורך(סופי_עסקאות),
+        mean_settled_fee: ממוצע_עמלה,
+        score: ציון,
+    };
+
+    קבוע כת_כרויה : כותרת_בלוק = כרה_גימטריה(כת_ראשונית, מצב.validator_seed)?;
+    קבוע גיבוב_בלוק : מחרוזת = גיבוב_כותרת_בלוק(כת_כרויה);
+    קבוע הצבעת_עצמי : הצבעת_מניין = הצבעת_מניין {
+        block_hash: גיבוב_בלוק,
+        height: גובה_חדש,
+        voter_addr: מצב.validator_addr,
+        voter_pubkey: מצב.validator_pubkey,
+        signature: חתום(מצב.validator_seed, "MINYAN|" + גיבוב_בלוק + "|" + למחרוזת(גובה_חדש)),
+    };
+
+    החזר הצלחה(בלוק {
+        header: כת_כרויה,
+        block_hash: גיבוב_בלוק,
+        txs: סופי_עסקאות,
+        counter_offers: הצעות_בלוק,
+        minyan_votes: [הצבעת_עצמי],
+        finalized: מצב.minyan_size <= 1,
+        validator_sig: חתום(מצב.validator_seed, גיבוב_בלוק),
+    });
+}

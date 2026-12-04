@@ -1,0 +1,189 @@
+// ShekelChain Monetary Economics: Mandatory 10% Maaser, Tzedakah Subsidy, DustCollector & Demurrage
+// Module: shekelchain_jpp/כלכלה.jpp
+
+כלול "crypto.jpp";
+
+פונקציה חשב_מעשר_חובה(סהכ_עמלות : שקל) -> שקל {
+    קבוע אג : מספר = ערך_שקל(סהכ_עמלות);
+    אם אג <= 0 {
+        החזר 0;
+    }
+    // Ceiling 10% allocation prevents rounding evasion of protocol Maaser
+    קבוע חובה : מספר = (אג + 9) / 10;
+    החזר צור_שקל(חובה);
+}
+
+פונקציה אמת_פלט_מעשר(עסקאות : רשימה<עסקה>, סהכ_עמלות : שקל) -> תוצאה<מספר, מחרוזת> {
+    קבוע נדרש : שקל = חשב_מעשר_חובה(סהכ_עמלות);
+    אם נדרש == 0 {
+        החזר הצלחה(0);
+    }
+    משתנה שולם_לצדקה : שקל = 0;
+    עבור ע בתוך עסקאות {
+        אם ע.tx_type == "MAASER" {
+            עבור פל בתוך ע.outputs {
+                אם פל.recipient == כתובת_מאגר_צדקה() {
+                    שולם_לצדקה = שולם_לצדקה + פל.amount;
+                }
+            }
+        }
+    }
+    אם שולם_לצדקה < נדרש {
+        החזר שגיאה("ERR_CONSENSUS_MAASER_DEFICIT: Block failed mandatory 10% Tzedakah Maaser allocation");
+    }
+    החזר הצלחה(ערך_שקל(שולם_לצדקה));
+}
+
+פונקציה בנה_עסקת_מעשר(גובה : מספר, סכום_מעשר : שקל) -> עסקה {
+    משתנה ע : עסקה = עסקה {
+        tx_id: "",
+        tx_type: "MAASER",
+        inputs: רשימה<קלט_עסקה>(),
+        outputs: [פלט_עסקה { recipient: כתובת_מאגר_צדקה(), amount: סכום_מעשר }],
+        initial_fee_bid: 0,
+        min_fee: 0,
+        chutzpah_ceiling: 0,
+        settled_fee: 0,
+        antispam_nonce: 0,
+        sender_pubkey: "SYSTEM_MAASER",
+        signature: "SYSTEM",
+        note: "MAASER_BLOCK_" + למחרוזת(גובה),
+    };
+    ע.tx_id = גיבוב_גוף_עסקה(ע);
+    החזר ע;
+}
+
+פונקציה חשב_דמוראז(רש : רשומת_יתרה, גובה_נוכחי : מספר) -> שקל {
+    אם גובה_נוכחי <= רש.created_height {
+        החזר 0;
+    }
+    קבוע גיל : מספר = גובה_נוכחי - רש.created_height;
+    קבוע חסד : מספר = תקופת_חסד_דמוראז();
+    אם גיל <= חסד {
+        החזר 0;
+    }
+    קבוע תקופות : מספר = (גיל - חסד) / מחזור_דמוראז();
+    אם תקופות <= 0 {
+        החזר 0;
+    }
+    קבוע אג : מספר = ערך_שקל(רש.amount);
+    משתנה הפחתה : מספר = (אג * תקופות) / 100;
+    אם הפחתה > אג {
+        הפחתה = אג;
+    }
+    החזר צור_שקל(הפחתה);
+}
+
+פונקציה יתרה_נטו_של_כתובת(יתרות : מפה<מחרוזת, רשומת_יתרה>, כתובת : מחרוזת, גובה_נוכחי : מספר) -> שקל {
+    משתנה סכום : שקל = 0;
+    קבוע מפתחות_ט : רשימה<מחרוזת> = מפתחות(יתרות);
+    עבור מפ בתוך מפתחות_ט {
+        קבוע רש : רשומת_יתרה = יתרות[מפ];
+        אם רש.owner == כתובת {
+            קבוע דמוראז : שקל = חשב_דמוראז(רש, גובה_נוכחי);
+            אם דמוראז <= רש.amount {
+                סכום = סכום + (רש.amount - דמוראז);
+            }
+        }
+    }
+    החזר סכום;
+}
+
+פונקציה בקש_מענק_צדקה(
+    מצב : מצב_שרשרת,
+    מקבל : מפתח_ארנק,
+    גובה_נוכחי : מספר
+) -> תוצאה<עסקה, מחרוזת> {
+    קבוע יתרה : שקל = יתרה_נטו_של_כתובת(מצב.utxos, מקבל.address, גובה_נוכחי);
+    אם יתרה > 0 {
+        החזר שגיאה("ERR_SUBSIDY_NONZERO_BALANCE: Micro-grant reserved strictly for 0 AGR accounts");
+    }
+    אם מכיל(מצב.subsidy_claims, מקבל.address) {
+        קבוע תביעה_קודמת : מספר = מצב.subsidy_claims[מקבל.address];
+        אם (גובה_נוכחי - תביעה_קודמת) < קירור_מענק_בלוקים() {
+            החזר שגיאה("ERR_SUBSIDY_COOLDOWN: 50-block Tzedakah subsidy rate limit active");
+        }
+    }
+    // Locate spendable UTXO owned by TZEDAKAH_RESERVE_ADDRESS
+    קבוע מפתחות_ט : רשימה<מחרוזת> = מפתחות(מצב.utxos);
+    משתנה נמצא : בוליאני = שקר;
+    משתנה קלט_נבחר : קלט_עסקה = קלט_עסקה { tx_hash: "", out_index: 0 };
+    משתנה יתרה_מאגר : שקל = 0;
+    קבוע מענק : שקל = סכום_מענק_צדקה();
+    עבור מפ בתוך מפתחות_ט {
+        קבוע רש : רשומת_יתרה = מצב.utxos[מפ];
+        אם רש.owner == כתובת_מאגר_צדקה() && רשומה_כשירה(רש, מענק) {
+            נמצא = אמת;
+            קלט_נבחר = קלט_עסקה { tx_hash: רש.tx_hash, out_index: רש.out_index };
+            יתרה_מאגר = רש.amount;
+            שבור;
+        }
+    }
+    אם !נמצא {
+        החזר שגיאה("ERR_TZEDAKAH_POOL_EMPTY: Insufficient Tzedakah reserve UTXO for micro-grant");
+    }
+    משתנה פלטים : רשימה<פלט_עסקה> = [
+        פלט_עסקה { recipient: מקבל.address, amount: מענק }
+    ];
+    אם יתרה_מאגר > מענק {
+        דחוף(פלטים, פלט_עסקה { recipient: כתובת_מאגר_צדקה(), amount: יתרה_מאגר - מענק });
+    }
+    משתנה ע : עסקה = עסקה {
+        tx_id: "",
+        tx_type: "SUBSIDY",
+        inputs: [קלט_נבחר],
+        outputs: פלטים,
+        initial_fee_bid: 0,
+        min_fee: 0,
+        chutzpah_ceiling: 0,
+        settled_fee: 0,
+        antispam_nonce: 0,
+        sender_pubkey: מקבל.pubkey_hex,
+        signature: "",
+        note: "TZEDAKAH_SUBSIDY_H_" + למחרוזת(גובה_נוכחי),
+    };
+    ע = חתום_עסקה(ע, מקבל.seed_hex);
+    החזר הצלחה(ע);
+}
+
+פונקציה רשומה_כשירה(רש : רשומת_יתרה, סף : שקל) -> בוליאני {
+    החזר רש.amount >= סף;
+}
+
+// DustCollector: scans UTXOs with value 1..=3 AGR per owner and consolidates into
+// zero-change, fee-exempt exact-match outputs ("איחוד_אבק").
+פונקציה סרוק_ואחד_אבק(
+    מצב : מצב_שרשרת,
+    כתובת_יעד : מחרוזת,
+    מפתח_פרטי : מחרוזת
+) -> תוצאה<עסקה, מחרוזת> {
+    קבוע מפתחות_ט : רשימה<מחרוזת> = מפתחות(מצב.utxos);
+    משתנה קלטים : רשימה<קלט_עסקה> = רשימה<קלט_עסקה>();
+    משתנה סכום_אבק : שקל = 0;
+    עבור מפ בתוך מפתחות_ט {
+        קבוע רש : רשומת_יתרה = מצב.utxos[מפ];
+        אם רש.owner == כתובת_יעד && רש.amount >= 1 && רש.amount <= 3 {
+            דחוף(קלטים, קלט_עסקה { tx_hash: רש.tx_hash, out_index: רש.out_index });
+            סכום_אבק = סכום_אבק + רש.amount;
+        }
+    }
+    אם אורך(קלטים) < 2 {
+        החזר שגיאה("ERR_DUST_INSUFFICIENT: Fewer than 2 dust UTXOs (1..3 AGR) found for address");
+    }
+    משתנה ע : עסקה = עסקה {
+        tx_id: "",
+        tx_type: "איחוד_אבק",
+        inputs: קלטים,
+        outputs: [פלט_עסקה { recipient: כתובת_יעד, amount: סכום_אבק }],
+        initial_fee_bid: 0,
+        min_fee: 0,
+        chutzpah_ceiling: 0,
+        settled_fee: 0,
+        antispam_nonce: 0,
+        sender_pubkey: מפתח_ציבורי(מפתח_פרטי),
+        signature: "",
+        note: "DUST_CONSOLIDATION_EXACT",
+    };
+    ע = חתום_עסקה(ע, מפתח_פרטי);
+    החזר הצלחה(ע);
+}

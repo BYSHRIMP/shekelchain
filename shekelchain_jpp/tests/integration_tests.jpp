@@ -1,0 +1,740 @@
+// ShekelChain Comprehensive Protocol Integration Test Suite (Written in Pure Jew++)
+// File: shekelchain_jpp/tests/integration_tests.jpp
+
+כלול "בית_כנסת";
+כלול "../crypto.jpp";
+כלול "../אבטחה.jpp";
+כלול "../כלכלה.jpp";
+כלול "../ledger.jpp";
+כלול "../קונצנזוס.jpp";
+כלול "../ניטור.jpp";
+כלול "../consensus.jpp";
+כלול "../רשת.jpp";
+
+פונקציה בדוק_שערי_כלכלה_ואבטחה() -> תוצאה<מספר, מחרוזת> {
+    קבוע הג : הגדרות_צומת = הגדרות_צומת {
+        bind_host: "127.0.0.1",
+        public_host: "",
+        port: 26300,
+        bootstrap_peer: "",
+        data_dir: "",
+        minyan_size: 2,
+        shabbat_mode: "off",
+        difficulty_bits: 4,
+        seed_name: "genesis_validator",
+        network_id: "test-net",
+        enable_upnp: שקר,
+        web_port: 0,
+        wallet_file: "",
+        wallet_password: "",
+        web_dir: "",
+        relay_peer: "",
+        enable_stun: שקר,
+        seed_url: "",
+    };
+    משתנה מצב : מצב_שרשרת = צור_מצב_התחלתי(הג);
+    קבוע מאמת : מפתח_ארנק = צור_ארנק_מזרע("genesis_validator");
+    קבוע מקבל : מפתח_ארנק = צור_ארנק_מזרע("test-recipient-1");
+
+    // 1. Verify Genesis treasury and initial balance
+    קבוע יתרה_התחלתית : שקל = יתרה_נטו_של_כתובת(מצב.utxos, מאמת.address, 0);
+    נדר(יתרה_התחלתית == 1000000, "Expected 1,000,000 AGR at Genesis for genesis_validator");
+
+    // 2. Verify ERR_TRAGIC_FULL_PRICE_TX rejection when settled_fee == initial_fee_bid
+    קבוע ע_מלאה : עסקה = צור_עסקה_העברה(מצב, מאמת, מקבל.address, 500, 40, 10, 50)?;
+    משתנה ב_לא_מוזל : בלוק = בנה_וכרה_בלוק_מועמד(מצב)?;
+    // Force a manual block carrying the un-discounted transfer (initial == settled == 40)
+    משתנה ס_מעשר : עסקה = בנה_עסקת_מעשר(1, 4);
+    משתנה ב_בסיס : עסקה = ב_לא_מוזל.txs[0];
+    משתנה רשימת_לא_מוזל : רשימה<עסקה> = [ב_בסיס, ע_מלאה, ס_מעשר];
+    משתנה כת_פסול : כותרת_בלוק = ב_לא_מוזל.header;
+    כת_פסול.merkle_root = חשב_שורש_מרקל(רשימת_לא_מוזל);
+    כת_פסול.tx_count = 3;
+    כת_פסול = כרה_גימטריה(כת_פסול, מאמת.seed_hex)?;
+    קבוע גיב_פסול : מחרוזת = גיבוב_כותרת_בלוק(כת_פסול);
+    קבוע בלוק_מחיר_מלא : בלוק = בלוק {
+        header: כת_פסול,
+        block_hash: גיב_פסול,
+        txs: רשימת_לא_מוזל,
+        counter_offers: רשימה<הצעת_נגד>(),
+        minyan_votes: רשימה<הצבעת_מניין>(),
+        finalized: שקר,
+        validator_sig: חתום(מאמת.seed_hex, גיב_פסול),
+    };
+    קבוע תוצ_מחיר_מלא : תוצאה<מספר, מחרוזת> = אמת_והחל_בלוק(מצב, בלוק_מחיר_מלא);
+    משתנה דחה_מחיר_מלא : בוליאני = שקר;
+    התאם תוצ_מחיר_מלא {
+        שגיאה(שג) => {
+            // Confirm exact ERR_TRAGIC_FULL_PRICE_TX sentinel
+            אם תת_מחרוזת(שג, 0, 24) == "ERR_TRAGIC_FULL_PRICE_TX" {
+                דחה_מחיר_מלא = אמת;
+            }
+        },
+        הצלחה(_) => {},
+    }
+    נדר(דחה_מחיר_מלא, "Consensus failed to reject full-price settlement with ERR_TRAGIC_FULL_PRICE_TX");
+
+    // 3. Admit transfer to mempool, apply CounterOffer undercut, mine via Proof-of-Gematria, check Chai mod 18
+    קבוע קליטה : מחרוזת = קליטת_עסקה_לרשת(מצב, ע_מלאה)?;
+    נדר(קליטה == "MEMPOOL_ADMITTED", "Valid transfer should enter mempool immediately");
+    קבוע הצ : הצעת_נגד = צור_הצעת_נגד(ע_מלאה, מאמת.address, מאמת.pubkey_hex, מאמת.seed_hex, 20)?;
+    רשום_הצעת_נגד_נכנסת(מצב, הצ)?;
+
+    קבוע ב1 : בלוק = הפק_ואשר_בלוק_מקומי(מצב)?;
+    נדר(אמת_גימטריה_גיבוב(ב1.block_hash, ב1.header.difficulty_bits), "Mined block violates Proof-of-Gematria");
+    נדר((סכום_גימטריה_גיבוב(ב1.block_hash) % 'חי') == 0, "Digest sum not divisible by 18");
+    נדר(יתרה_נטו_של_כתובת(מצב.utxos, מקבל.address, מצב.height) == 500, "Recipient did not receive 500 AGR");
+
+    // Verify Maaser output credited TZEDAKAH_RESERVE_ADDRESS (settled fee 20 -> 2 AGR Maaser)
+    נדר(יתרה_נטו_של_כתובת(מצב.utxos, כתובת_מאגר_צדקה(), מצב.height) == 50002, "Maaser 10% allocation mismatch");
+
+    // 4. Verify ERR_CONSENSUS_MAASER_DEFICIT on missing Maaser block
+    קבוע ע_שנייה : עסקה = צור_עסקה_העברה(מצב, מאמת, מקבל.address, 200, 30, 10, 40)?;
+    משתנה ע_במוזל : עסקה = ע_שנייה;
+    ע_במוזל.settled_fee = 20;
+    קבוע תגמול_טעות : עסקה = בנה_עסקת_מעשר(2, 0);
+    משתנה רשימת_חסר_מעשר : רשימה<עסקה> = [
+        עסקה {
+            tx_id: גיבוב_גוף_עסקה(תגמול_טעות),
+            tx_type: "COINBASE",
+            inputs: רשימה<קלט_עסקה>(),
+            outputs: [פלט_עסקה { recipient: מאמת.address, amount: תגמול_כורה_קבוע() }],
+            initial_fee_bid: 0,
+            min_fee: 0,
+            chutzpah_ceiling: 0,
+            settled_fee: 0,
+            antispam_nonce: 0,
+            sender_pubkey: מאמת.pubkey_hex,
+            signature: "COINBASE",
+            note: "NO_MAASER_TEST",
+        },
+        ע_במוזל
+    ];
+    משתנה ר0 : עסקה = רשימת_חסר_מעשר[0];
+    ר0.tx_id = גיבוב_גוף_עסקה(ר0);
+    רשימת_חסר_מעשר[0] = ר0;
+    משתנה כת_ח : כותרת_בלוק = כותרת_בלוק {
+        height: 2,
+        prev_hash: מצב.tip_hash,
+        merkle_root: חשב_שורש_מרקל(רשימת_חסר_מעשר),
+        timestamp: זמן_עכשיו(),
+        validator_addr: מאמת.address,
+        validator_pubkey: מאמת.pubkey_hex,
+        difficulty_bits: 4,
+        nonce: 0,
+        tx_count: 2,
+        mean_settled_fee: 20,
+        score: 100,
+    };
+    כת_ח = כרה_גימטריה(כת_ח, מאמת.seed_hex)?;
+    קבוע גיב_ח : מחרוזת = גיבוב_כותרת_בלוק(כת_ח);
+    קבוע בלוק_חסר_מעשר : בלוק = בלוק {
+        header: כת_ח,
+        block_hash: גיב_ח,
+        txs: רשימת_חסר_מעשר,
+        counter_offers: רשימה<הצעת_נגד>(),
+        minyan_votes: רשימה<הצבעת_מניין>(),
+        finalized: שקר,
+        validator_sig: חתום(מאמת.seed_hex, גיב_ח),
+    };
+    קבוע תוצ_מעשר : תוצאה<מספר, מחרוזת> = אמת_והחל_בלוק(מצב, בלוק_חסר_מעשר);
+    משתנה דחה_מעשר : בוליאני = שקר;
+    התאם תוצ_מעשר {
+        שגיאה(שג) => {
+            אם תת_מחרוזת(שג, 0, 28) == "ERR_CONSENSUS_MAASER_DEFICIT" {
+                דחה_מעשר = אמת;
+            }
+        },
+        הצלחה(_) => {},
+    }
+    נדר(דחה_מעשר, "Consensus failed to reject block missing Maaser with ERR_CONSENSUS_MAASER_DEFICIT");
+
+    // 5. Verify 5 AGR Zero-Balance Subsidy & 50-block cooldown
+    קבוע עני : מפתח_ארנק = צור_ארנק_מזרע("zero-balance-claimer");
+    קבוע ע_סובסידיה : עסקה = בקש_מענק_צדקה(מצב, עני, מצב.height)?;
+    משתנה תוצ_סוב_הסגר : מחרוזת = קליטת_עסקה_לרשת(מצב, ע_סובסידיה)?;
+    // Zero-fee subsidy MUST trigger SUSPICIOUS_FREE_LUNCH 3-block quarantine
+    נדר(תת_מחרוזת(תוצ_סוב_הסגר, 0, 33) == "QUARANTINED:SUSPICIOUS_FREE_LUNCH", "Zero-fee subsidy must enter SUSPICIOUS_FREE_LUNCH quarantine");
+    נדר(אורך(מצב.quarantine) == 1, "Expected 1 entry in quarantine pool");
+
+    // Advance 3 empty blocks -> promotes quarantined tx to mempool!
+    עבור צ בתוך 0..3 {
+        הפק_ואשר_בלוק_מקומי(מצב)?;
+    }
+    נדר(אורך(מצב.quarantine) == 0 && אורך(מצב.mempool) == 1, "Quarantined tx failed to promote after 3 blocks");
+    // Mine block confirming subsidy
+    הפק_ואשר_בלוק_מקומי(מצב)?;
+    נדר(יתרה_נטו_של_כתובת(מצב.utxos, עני.address, מצב.height) == 5, "Expected 5 AGR Tzedakah subsidy grant");
+
+    // Attempt second subsidy claim immediately -> must fail (non-zero balance / cooldown)
+    קבוע דחיית_סוב : תוצאה<עסקה, מחרוזת> = בקש_מענק_צדקה(מצב, עני, מצב.height);
+    משתנה סוב_נחסם : בוליאני = שקר;
+    התאם דחיית_סוב {
+        שגיאה(_) => { סוב_נחסם = אמת; },
+        הצלחה(_) => {},
+    }
+    נדר(סוב_נחסם, "Repeat subsidy claim must be blocked");
+
+    // 6. Verify DustCollector consolidation (איחוד_אבק) on 1..3 AGR UTXOs
+    קבוע אבקני : מפתח_ארנק = צור_ארנק_מזרע("dust-owner");
+    קבוע ע_א1 : עסקה = צור_עסקה_העברה(מצב, מאמת, אבקני.address, 2, 20, 10, 30)?;
+    קליטת_עסקה_לרשת(מצב, ע_א1)?;
+    הפק_ואשר_בלוק_מקומי(מצב)?;
+    קבוע ע_א2 : עסקה = צור_עסקה_העברה(מצב, מאמת, אבקני.address, 3, 20, 10, 30)?;
+    קליטת_עסקה_לרשת(מצב, ע_א2)?;
+    הפק_ואשר_בלוק_מקומי(מצב)?;
+    קבוע ע_איחוד : עסקה = סרוק_ואחד_אבק(מצב, אבקני.address, אבקני.seed_hex)?;
+    נדר(ע_איחוד.tx_type == "איחוד_אבק" && אורך(ע_איחוד.outputs) == 1 && ע_איחוד.outputs[0].amount == 5, "DustCollector zero-change exact-match mismatch");
+    קבוע אב_סט : מחרוזת = קליטת_עסקה_לרשת(מצב, ע_איחוד)?;
+    נדר(אב_סט == "MEMPOOL_ADMITTED", "Dust consolidation must bypass free-lunch quarantine and enter mempool directly");
+    הפק_ואשר_בלוק_מקומי(מצב)?;
+    נדר(יתרה_נטו_של_כתובת(מצב.utxos, אבקני.address, מצב.height) == 5, "Dust balance mismatch post-consolidation");
+
+    // 7. Verify 1000-block Demurrage decay (1% per 100 blocks after 1000)
+    קבוע רש_זקנה : רשומת_יתרה = רשומת_יתרה {
+        tx_hash: "00",
+        out_index: 0,
+        owner: אבקני.address,
+        amount: 10000,
+        created_height: 0,
+        origin_tag: "GENESIS",
+    };
+    נדר(חשב_דמוראז(רש_זקנה, 1000) == 0, "Zero decay inside 1000-block grace period");
+    // Age = 1200 -> 200 blocks over 1000 = 2 periods = 2% of 10000 = 200 AGR decay
+    נדר(חשב_דמוראז(רש_זקנה, 1200) == 200, "Expected 2% (200 AGR) Demurrage decay at age 1200");
+
+    // 8. Verify ERR_PROVENANCE_BREAK on non-Genesis UTXO origin
+    משתנה מפת : מפה<מחרוזת, רשומת_יתרה> = מצב.utxos;
+    מפת["FAKE_GEN:0"] = רשומת_יתרה {
+        tx_hash: "FAKE_GEN",
+        out_index: 0,
+        owner: עני.address,
+        amount: 999,
+        created_height: 1,
+        origin_tag: "UNTRUSTED_FORK",
+    };
+    קבוע ע_זיוף : עסקה = חתום_עסקה(עסקה {
+        tx_id: "",
+        tx_type: "TRANSFER",
+        inputs: [קלט_עסקה { tx_hash: "FAKE_GEN", out_index: 0 }],
+        outputs: [פלט_עסקה { recipient: מאמת.address, amount: 900 }],
+        initial_fee_bid: 20,
+        min_fee: 10,
+        chutzpah_ceiling: 30,
+        settled_fee: 20,
+        antispam_nonce: 0,
+        sender_pubkey: עני.pubkey_hex,
+        signature: "",
+        note: "BAD_PROVENANCE",
+    }, עני.seed_hex);
+    קבוע פרו_תוצ : תוצאה<שקל, מחרוזת> = חשב_סכום_קלטים_ומקור(ע_זיוף, מפת);
+    משתנה נכשל_מקור : בוליאני = שקר;
+    התאם פרו_תוצ {
+        שגיאה(שג) => {
+            אם תת_מחרוזת(שג, 0, 20) == "ERR_PROVENANCE_BREAK" {
+                נכשל_מקור = אמת;
+            }
+        },
+        הצלחה(_) => {},
+    }
+    נדר(נכשל_מקור, "Untrusted non-Genesis UTXO provenance must fail with ERR_PROVENANCE_BREAK");
+
+    // 9. Verify Shabbat Temporal Governance Lock & Hypochondria Monitor (37.1C / 37.1%)
+    קבוע הג_שבת : הגדרות_צומת = הגדרות_צומת {
+        bind_host: "127.0.0.1",
+        public_host: "",
+        port: 26301,
+        bootstrap_peer: "",
+        data_dir: "./tmp_test_hypo_data",
+        minyan_size: 2,
+        shabbat_mode: "strict",
+        difficulty_bits: 4,
+        seed_name: "genesis_validator",
+        network_id: "test-net",
+        enable_upnp: שקר,
+        web_port: 0,
+        wallet_file: "",
+        wallet_password: "",
+        web_dir: "",
+        relay_peer: "",
+        enable_stun: שקר,
+        seed_url: "",
+    };
+    משתנה מצב_ש : מצב_שרשרת = צור_מצב_התחלתי(הג_שבת);
+    // Friday 2026-12-04 20:00 UTC (epoch 1796414400) triggers ERR_TEMPORAL_SHABBAT_LOCK_ACTIVE
+    קבוע תוצ_נעילה : תוצאה<מספר, מחרוזת> = אכוף_שבת_עסקה(מצב_ש, 1796414400);
+    משתנה נחסם_שבת : בוליאני = שקר;
+    התאם תוצ_נעילה {
+        שגיאה(שג) => {
+            אם תת_מחרוזת(שג, 0, 32) == "ERR_TEMPORAL_SHABBAT_LOCK_ACTIVE" {
+                נחסם_שבת = אמת;
+            }
+        },
+        הצלחה(_) => {},
+    }
+    נדר(נחסם_שבת, "Shabbat strict mode must enforce ERR_TEMPORAL_SHABBAT_LOCK_ACTIVE on Friday 20:00 UTC");
+
+    // Hypochondria Monitor: 37.2C triggers STATE_CRITICAL_HYPOCHONDRIA_WARNING + signed Tzava'ah + backup file
+    קבוע דוח : דוח_בריאות = נתח_היפוכונדריה_בערכים(מצב_ש, 372, 120);
+    נדר(דוח.triggered, "Expected Hypochondria warning at 37.2C");
+    נדר(דוח.status_code == "STATE_CRITICAL_HYPOCHONDRIA_WARNING", "Expected STATE_CRITICAL_HYPOCHONDRIA_WARNING");
+    נדר(אמת_חתימה(מצב_ש.validator_pubkey, דוח.tzavaah_payload, דוח.tzavaah_sig), "Invalid Tzava'ah Snapshot Ed25519 signature");
+    נדר(קיים_קובץ(דוח.backup_path), "Emergency Tzava'ah backup file missing on disk");
+
+    // Verify live env-driven telemetry check when SHEKELD_SIM_TEMP_TENTHS >= 371 is supplied
+    קבוע חי_טמפ : מספר = טמפרטורת_מעבד_עשיריות();
+    אם חי_טמפ >= סף_היפוכונדריה_עשיריות() {
+        קבוע דוח_חי : דוח_בריאות = בדוק_היפוכונדריה(מצב_ש);
+        נדר(דוח_חי.triggered && דוח_חי.status_code == "STATE_CRITICAL_HYPOCHONDRIA_WARNING", "Live telemetry probe failed to fire Tzava'ah");
+    }
+
+    החזר הצלחה(0);
+}
+
+פונקציה בדוק_שידוך_ולחיצת_יד_ורשת() -> תוצאה<מספר, מחרוזת> {
+    // 1. Offline Shidduch Peering ROI scoring check (ERR_INSUFFICIENT_DOWRY_METRICS)
+    קבוע עמית_חלש : מדדי_עמית = מדדי_עמית {
+        peer_addr: "SHK1WeakPeer",
+        host: "127.0.0.1",
+        port: 9999,
+        max_packet_bytes: 1024,
+        ping_timeout_ms: 5000,
+        bandwidth_quota: 512,
+        uptime_score: 20,
+        latency_ms: 950,
+        stake_agr: 10,
+        dowry_score: 0,
+        handshake_ok: שקר,
+    };
+    קבוע תוצ_חלש : תוצאה<מדדי_עמית, מחרוזת> = בצע_שידוך_עמית(עמית_חלש);
+    משתנה דחה_שידוך : בוליאני = שקר;
+    התאם תוצ_חלש {
+        שגיאה(שג) => {
+            אם תת_מחרוזת(שג, 0, 30) == "ERR_INSUFFICIENT_DOWRY_METRICS" {
+                דחה_שידוך = אמת;
+            }
+        },
+        הצלחה(_) => {},
+    }
+    נדר(דחה_שידוך, "Weak peer must fail Shidduch ROI scoring with ERR_INSUFFICIENT_DOWRY_METRICS");
+
+    // 2. Live 3-round TCP Handshake + WHY_DO_YOU_ASK Challenge-Response RPC across מניין threads
+    קבוע הג_שרת : הגדרות_צומת = הגדרות_צומת {
+        bind_host: "127.0.0.1",
+        public_host: "",
+        port: 26310,
+        bootstrap_peer: "",
+        data_dir: "",
+        minyan_size: 2,
+        shabbat_mode: "off",
+        difficulty_bits: 4,
+        seed_name: "genesis_validator",
+        network_id: "test-net",
+        enable_upnp: שקר,
+        web_port: 0,
+        wallet_file: "",
+        wallet_password: "",
+        web_dir: "",
+        relay_peer: "",
+        enable_stun: שקר,
+        seed_url: "",
+    };
+    קבוע הג_לקוח : הגדרות_צומת = הגדרות_צומת {
+        bind_host: "127.0.0.1",
+        public_host: "127.0.0.1",
+        port: 26311,
+        bootstrap_peer: "127.0.0.1:26310",
+        data_dir: "",
+        minyan_size: 2,
+        shabbat_mode: "off",
+        difficulty_bits: 4,
+        seed_name: "peer_validator",
+        network_id: "test-net",
+        enable_upnp: שקר,
+        web_port: 0,
+        wallet_file: "",
+        wallet_password: "",
+        web_dir: "",
+        relay_peer: "",
+        enable_stun: שקר,
+        seed_url: "",
+    };
+
+    קבוע ערוץ_א : מספר = צור_ערוץ();
+    קבוע ערוץ_ב : מספר = צור_ערוץ();
+    קבוע מאזין : מספר = האזן_רשת("127.0.0.1", 26310)?;
+
+    מניין {
+        משימה {
+            // Server task: accepts 1 handshake + 1 WHY_DO_YOU_ASK balance query
+            משתנה מצב_ש : מצב_שרשרת = צור_מצב_התחלתי(הג_שרת);
+            קבוע לק1 : תוצאה<מספר, מחרוזת> = קבל_חיבור(מאזין, 3000);
+            התאם לק1 {
+                הצלחה(שק) => {
+                    קבוע ג1 : תוצאה<מחרוזת, מחרוזת> = קבל_חבילה(שק, 2000);
+                    התאם ג1 {
+                        הצלחה(ט1) => {
+                            קבוע פ1 : תוצאה<רשימה<מחרוזת>, מחרוזת> = פרוק_בינארי(ט1);
+                            התאם פ1 {
+                                הצלחה(שד) => {
+                                    קבוע עמ : תוצאה<מדדי_עמית, מחרוזת> = נהל_לחצית_יד_מאזין(שק, מצב_ש, שד);
+                                    התאם עמ {
+                                        הצלחה(מ) => { שלח_לערוץ(ערוץ_א, "HANDSHAKE_OK:" + למחרוזת(מ.dowry_score)); },
+                                        שגיאה(שג) => { שלח_לערוץ(ערוץ_א, "ERR:" + שג); },
+                                    }
+                                },
+                                שגיאה(שג) => { שלח_לערוץ(ערוץ_א, "ERR:" + שג); },
+                            }
+                        },
+                        שגיאה(שג) => { שלח_לערוץ(ערוץ_א, "ERR:" + שג); },
+                    }
+                    סגור_רשת(שק);
+                },
+                שגיאה(שג) => { שלח_לערוץ(ערוץ_א, "ERR:" + שג); },
+            }
+
+            קבוע לק2 : תוצאה<מספר, מחרוזת> = קבל_חיבור(מאזין, 3000);
+            התאם לק2 {
+                הצלחה(שק) => {
+                    קבוע ג2 : תוצאה<מחרוזת, מחרוזת> = קבל_חבילה(שק, 2000);
+                    התאם ג2 {
+                        הצלחה(ט2) => {
+                            קבוע פ2 : תוצאה<רשימה<מחרוזת>, מחרוזת> = פרוק_בינארי(ט2);
+                            התאם פ2 {
+                                הצלחה(שד) => {
+                                    אם אורך(שד) >= 2 && שד[0] == "RPC_BALANCE_REQ" {
+                                        קבוע את : תוצאה<מחרוזת, מחרוזת> = בצע_אתגר_שרת_ללקוח(שק, "RPC_BALANCE_REQ:" + שד[1]);
+                                        התאם את {
+                                            הצלחה(_) => {
+                                                קבוע ית : שקל = יתרה_נטו_של_כתובת(מצב_ש.utxos, שד[1], מצב_ש.height);
+                                                שלח_חבילה(שק, ארוז_בינארי(["RPC_BALANCE_RESP", שד[1], למחרוזת(ערך_שקל(ית)), עצב_שקל(ית), "0", מצב_ש.tip_hash, "1"]));
+                                                שלח_לערוץ(ערוץ_א, "RPC_OK");
+                                            },
+                                            שגיאה(שג) => { שלח_לערוץ(ערוץ_א, "ERR:" + שג); },
+                                        }
+                                    }
+                                },
+                                שגיאה(_) => {},
+                            }
+                        },
+                        שגיאה(_) => {},
+                    }
+                    סגור_רשת(שק);
+                },
+                שגיאה(שג) => { שלח_לערוץ(ערוץ_א, "ERR:" + שג); },
+            }
+        }
+        משימה {
+            // Client task
+            משתנה מצב_ל : מצב_שרשרת = צור_מצב_התחלתי(הג_לקוח);
+            קבוע שק_תוצ : תוצאה<מספר, מחרוזת> = התחבר_רשת("127.0.0.1", 26310, 2000);
+            התאם שק_תוצ {
+                הצלחה(שק) => {
+                    קבוע ח_תוצ : תוצאה<מדדי_עמית, מחרוזת> = נהל_לחצית_יד_יוזם(שק, מצב_ל, "127.0.0.1", 26310, 26311, "127.0.0.1");
+                    התאם ח_תוצ {
+                        הצלחה(מד) => { שלח_לערוץ(ערוץ_ב, "CLI_HS:" + למחרוזת(מד.dowry_score)); },
+                        שגיאה(שג) => { שלח_לערוץ(ערוץ_ב, "ERR:" + שג); },
+                    }
+                    סגור_רשת(שק);
+                },
+                שגיאה(שג) => { שלח_לערוץ(ערוץ_ב, "ERR:" + שג); },
+            }
+
+            קבוע א_פוקט : מפתח_ארנק = צור_ארנק_מזרע("shekelchain-faucet");
+            קבוע תש_תוצ : תוצאה<רשימה<מחרוזת>, מחרוזת> = לקוח_קרא_וענה_אתגר("127.0.0.1", 26310, "RPC_BALANCE_REQ", א_פוקט.address, מצב_ל.validator_seed);
+            התאם תש_תוצ {
+                הצלחה(ר) => {
+                    אם אורך(ר) >= 4 && ר[0] == "RPC_BALANCE_RESP" {
+                        שלח_לערוץ(ערוץ_ב, "CLI_BAL:" + ר[2]);
+                    } אחרת {
+                        שלח_לערוץ(ערוץ_ב, "ERR:BAD_RESP");
+                    }
+                },
+                שגיאה(שג) => { שלח_לערוץ(ערוץ_ב, "ERR:" + שג); },
+            }
+        }
+    }
+    סגור_רשת(מאזין);
+
+    קבוע ס1 : מחרוזת = קבל_מערוץ(ערוץ_א, 1000)?;
+    קבוע ס2 : מחרוזת = קבל_מערוץ(ערוץ_א, 1000)?;
+    קבוע ל1 : מחרוזת = קבל_מערוץ(ערוץ_ב, 1000)?;
+    קבוע ל2 : מחרוזת = קבל_מערוץ(ערוץ_ב, 1000)?;
+
+    אם תת_מחרוזת(ס1, 0, 12) != "HANDSHAKE_OK" { הדפס("HANDSHAKE_FAIL:", ס1); }
+    נדר(תת_מחרוזת(ס1, 0, 12) == "HANDSHAKE_OK", "Server 3-round handshake failed");
+    אם ס2 != "RPC_OK" { הדפס("RPC_FAIL:", ס2); }
+    נדר(ס2 == "RPC_OK", "Server WHY_DO_YOU_ASK RPC verification failed");
+    אם תת_מחרוזת(ל1, 0, 6) != "CLI_HS" { הדפס("CLI_HS_FAIL:", ל1); }
+    נדר(תת_מחרוזת(ל1, 0, 6) == "CLI_HS", "Client handshake failed");
+    אם ל2 != "CLI_BAL:500000" { הדפס("CLI_BAL_FAIL:", ל2); }
+    נדר(ל2 == "CLI_BAL:500000", "Client balance RPC mismatch");
+
+    החזר הצלחה(0);
+}
+
+פונקציה בדוק_שדרוגי_שימושיות_ומזלג() -> תוצאה<מספר, מחרוזת> {
+    // 1. Fixed-point SHK parser
+    נדר(המר_שקל_לאגורות("5")? == 500, "Expected 5 SHK = 500 AGR");
+    נדר(המר_שקל_לאגורות("5.2")? == 520, "Expected 5.2 SHK = 520 AGR");
+    נדר(המר_שקל_לאגורות("5.25")? == 525, "Expected 5.25 SHK = 525 AGR");
+    נדר(המר_שקל_לאגורות("0.05")? == 5, "Expected 0.05 SHK = 5 AGR");
+    משתנה נכשל_פורמט : בוליאני = שקר;
+    התאם המר_שקל_לאגורות("1.234") {
+        שגיאה(_) => { נכשל_פורמט = אמת; },
+        הצלחה(_) => {},
+    }
+    נדר(נכשל_פורמט, "Must reject >2 decimal places in SHK format");
+
+    // 2. Invite code round-trip
+    קבוע קוד : מחרוזת = בנה_קוד_הזמנה("100.64.1.9", 6130, "friends-net", 2, 6, "fast");
+    קבוע הג_הז : הגדרות_צומת = פענח_קוד_הזמנה(קוד)?;
+    נדר(הג_הז.bootstrap_peer == "100.64.1.9:6130" && הג_הז.network_id == "friends-net" && הג_הז.minyan_size == 2, "Invite code decode mismatch");
+
+    // 3. Persistent wallet file + SEED_HEX import round-trip
+    צור_תיקייה("./tmp_test_hypo_data")?;
+    קבוע נתיב_א : מחרוזת = "./tmp_test_hypo_data/friend_test.key";
+    קבוע א_נוצר : מפתח_ארנק = צור_ארנק_אקראי();
+    שמור_קובץ_ארנק(נתיב_א, א_נוצר)?;
+    קבוע א_נטען : מפתח_ארנק = טען_קובץ_ארנק(נתיב_א)?;
+    נדר( א_נטען.address == א_נוצר.address && א_נטען.seed_hex == א_נוצר.seed_hex, "Wallet save/load mismatch" );
+    קבוע א_מהקס : מפתח_ארנק = צור_ארנק_מהקס(א_נוצר.seed_hex)?;
+    נדר(א_מהקס.address == א_נוצר.address, "Import from SEED_HEX mismatch");
+
+    // 4. Network ID isolation enforcement (ERR_NETWORK_MISMATCH)
+    קבוע הג_ר1 : הגדרות_צומת = הגדרות_צומת {
+        bind_host: "127.0.0.1", public_host: "127.0.0.1", port: 26318, bootstrap_peer: "",
+        data_dir: "", minyan_size: 2, shabbat_mode: "off", difficulty_bits: 4,
+        seed_name: "genesis_validator", network_id: "net-alpha",
+        enable_upnp: שקר, web_port: 0,
+        wallet_file: "", wallet_password: "", web_dir: "", relay_peer: "", enable_stun: שקר, seed_url: "",
+    };
+    קבוע הג_ר2 : הגדרות_צומת = הגדרות_צומת {
+        bind_host: "127.0.0.1", public_host: "127.0.0.1", port: 26319, bootstrap_peer: "127.0.0.1:26318",
+        data_dir: "", minyan_size: 2, shabbat_mode: "off", difficulty_bits: 4,
+        seed_name: "peer_validator", network_id: "net-beta",
+        enable_upnp: שקר, web_port: 0,
+        wallet_file: "", wallet_password: "", web_dir: "", relay_peer: "", enable_stun: שקר, seed_url: "",
+    };
+    קבוע ערוץ_נבדל : מספר = צור_ערוץ();
+    קבוע מאזין_א : מספר = האזן_רשת("127.0.0.1", 26318)?;
+    מניין {
+        משימה {
+            משתנה מ1 : מצב_שרשרת = צור_מצב_התחלתי(הג_ר1);
+            קבוע לק : תוצאה<מספר, מחרוזת> = קבל_חיבור(מאזין_א, 2000);
+            התאם לק {
+                הצלחה(שק) => {
+                    קבוע ג : תוצאה<מחרוזת, מחרוזת> = קבל_חבילה(שק, 2000);
+                    התאם ג {
+                        הצלחה(ט) => {
+                            קבוע פ : תוצאה<רשימה<מחרוזת>, מחרוזת> = פרוק_בינארי(ט);
+                            התאם פ {
+                                הצלחה(ש) => { נהל_לחצית_יד_מאזין(שק, מ1, ש); },
+                                שגיאה(_) => {},
+                            }
+                        },
+                        שגיאה(_) => {},
+                    }
+                    סגור_רשת(שק);
+                },
+                שגיאה(_) => {},
+            }
+        }
+        משימה {
+            משתנה מ2 : מצב_שרשרת = צור_מצב_התחלתי(הג_ר2);
+            קבוע שק_ת : תוצאה<מספר, מחרוזת> = התחבר_רשת("127.0.0.1", 26318, 2000);
+            התאם שק_ת {
+                הצלחה(שק) => {
+                    קבוע ת : תוצאה<מדדי_עמית, מחרוזת> = נהל_לחצית_יד_יוזם(שק, מ2, "127.0.0.1", 26318, 26319, "127.0.0.1");
+                    התאם ת {
+                        שגיאה(שג) => { שלח_לערוץ(ערוץ_נבדל, שג); },
+                        הצלחה(_) => { שלח_לערוץ(ערוץ_נבדל, "UNEXPECTED_ACCEPT"); },
+                    }
+                    סגור_רשת(שק);
+                },
+                שגיאה(שג) => { שלח_לערוץ(ערוץ_נבדל, שג); },
+            }
+        }
+    }
+    סגור_רשת(מאזין_א);
+    קבוע שג_רשת : מחרוזת = קבל_מערוץ(ערוץ_נבדל, 1000)?;
+    אם תת_מחרוזת(שג_רשת, 0, 20) != "ERR_NETWORK_MISMATCH" { הדפס("NET_MISMATCH_FAIL:", שג_רשת); }
+    נדר(תת_מחרוזת(שג_רשת, 0, 20) == "ERR_NETWORK_MISMATCH", "Cross-network peer must fail with ERR_NETWORK_MISMATCH");
+
+    // 5. Fork reorg verification: tip score replacement + longer chain reorganization
+    קבוע הג_ז1 : הגדרות_צומת = הגדרות_צומת {
+        bind_host: "127.0.0.1", public_host: "", port: 26320, bootstrap_peer: "",
+        data_dir: "", minyan_size: 3, shabbat_mode: "off", difficulty_bits: 4,
+        seed_name: "genesis_validator", network_id: "reorg-net",
+        enable_upnp: שקר, web_port: 0,
+        wallet_file: "", wallet_password: "", web_dir: "", relay_peer: "", enable_stun: שקר, seed_url: "",
+    };
+    קבוע הג_ז2 : הגדרות_צומת = הגדרות_צומת {
+        bind_host: "127.0.0.1", public_host: "", port: 26321, bootstrap_peer: "",
+        data_dir: "", minyan_size: 3, shabbat_mode: "off", difficulty_bits: 4,
+        seed_name: "peer_validator", network_id: "reorg-net",
+        enable_upnp: שקר, web_port: 0,
+        wallet_file: "", wallet_password: "", web_dir: "", relay_peer: "", enable_stun: שקר, seed_url: "",
+    };
+    משתנה צומת_א : מצב_שרשרת = צור_מצב_התחלתי(הג_ז1);
+    משתנה צומת_ב : מצב_שרשרת = צור_מצב_התחלתי(הג_ז2);
+    קבוע גנ : מפתח_ארנק = צור_ארנק_מזרע("genesis_validator");
+    קבוע חבר : מפתח_ארנק = צור_ארנק_מזרע("reorg-friend");
+
+    // Node A mines empty block #1 (1 tx, mean_fee=0 -> score = 1000, unfinalized with minyan_size 3)
+    הפק_ואשר_בלוק_מקומי(צומת_א)?;
+    // Node B accepts transfer tx at fee 1 AGR (2 txs total, mean_fee=1 -> score = 2000 > 1000) -> equal-height fork tip win
+    קבוע ע_ר : עסקה = צור_עסקה_העברה(צומת_ב, גנ, חבר.address, 750, 2, 1, 3)?;
+    קליטת_עסקה_לרשת(צומת_ב, ע_ר)?;
+    קבוע ב1_ר : בלוק = הפק_ואשר_בלוק_מקומי(צומת_ב)?;
+    קבוע תוצ_קצה : מחרוזת = החלף_קצה_מזלג(צומת_א, ב1_ר)?;
+    נדר(תוצ_קצה == "FORK_TIP_REPLACED" && צומת_א.height == 1 && יתרה_נטו_של_כתובת(צומת_א.utxos, חבר.address, צומת_א.height) == 750, "Equal-height fork tip replacement failed adopting higher-score block");
+    // Now Node B extends to height 2 and Node A adopts the longer chain via full reorg
+    קבוע ע_ר2 : עסקה = צור_עסקה_העברה(צומת_ב, חבר, גנ.address, 200, 10, 5, 20)?;
+    קליטת_עסקה_לרשת(צומת_ב, ע_ר2)?;
+    קבוע ב2_ר : בלוק = הפק_ואשר_בלוק_מקומי(צומת_ב)?;
+    נדר(ב2_ר.header.height == 2, "Expected Node B block 2");
+    קבוע התוצ_ריאורג : מספר = החלף_שרשרת_אם_טובה_יותר(צומת_א, צומת_ב.blocks)?;
+    נדר(התוצ_ריאורג == 1 && צומת_א.height == 2 && יתרה_נטו_של_כתובת(צומת_א.utxos, חבר.address, צומת_א.height) == 543, "Full-chain reorg failed adopting longer superior chain");
+
+    // 6. Verify encrypted wallet persistence (SHEKEL_WALLET_V2) and address transaction history collector
+    צור_תיקייה("./tmp_test_hypo_data")?;
+    קבוע נתיב_מוצפן : מחרוזת = "./tmp_test_hypo_data/test_enc_wallet.key";
+    שמור_קובץ_ארנק_מוצפן(נתיב_מוצפן, חבר, "kdf-pass-2026")?;
+    נדר(האם_ארנק_מוצפן(נתיב_מוצפן), "Wallet file must report encrypted V2 state");
+    קבוע כתובת_גלויה : מחרוזת = טען_כתובת_מקובץ_ארנק(נתיב_מוצפן)?;
+    נדר(כתובת_גלויה == חבר.address, "Public address query from encrypted wallet mismatch");
+
+    משתנה נעול_ללא_סיסמה : בוליאני = שקר;
+    קבוע ת_נ : תוצאה<מפתח_ארנק, מחרוזת> = טען_קובץ_ארנק(נתיב_מוצפן);
+    התאם ת_נ {
+        שגיאה(ש) => {
+            אם תת_מחרוזת(ש, 0, 17) == "ERR_WALLET_LOCKED" {
+                נעול_ללא_סיסמה = אמת;
+            }
+        },
+        הצלחה(_) => {},
+    }
+    נדר(נעול_ללא_סיסמה, "Encrypted wallet without password must return ERR_WALLET_LOCKED");
+
+    משתנה סיסמה_שגויה : בוליאני = שקר;
+    קבוע ת_שג : תוצאה<מפתח_ארנק, מחרוזת> = טען_קובץ_ארנק_עם_סיסמה(נתיב_מוצפן, "bad-pass");
+    התאם ת_שג {
+        שגיאה(ש) => {
+            אם תת_מחרוזת(ש, 0, 25) == "ERR_WALLET_WRONG_PASSWORD" {
+                סיסמה_שגויה = אמת;
+            }
+        },
+        הצלחה(_) => {},
+    }
+    נדר(סיסמה_שגויה, "Encrypted wallet wrong password must fail with ERR_WALLET_WRONG_PASSWORD");
+
+    קבוע א_מפוענח : מפתח_ארנק = טען_קובץ_ארנק_עם_סיסמה(נתיב_מוצפן, "kdf-pass-2026")?;
+    נדר(א_מפוענח.seed_hex == חבר.seed_hex && א_מפוענח.address == חבר.address, "Decrypted wallet key mismatch");
+
+    קבוע היסט_חבר : רשימה<מחרוזת> = אסוף_היסטוריית_כתובת(צומת_א, חבר.address, 20);
+    נדר(אורך(היסט_חבר) == 2, "Expected 2 history entries (OUT at H=2, IN at H=1) for reorg-friend");
+    משתנה רשומה_0 : רשימה<מחרוזת> = פצל(היסט_חבר[0], "|");
+    משתנה רשומה_1 : רשימה<מחרוזת> = פצל(היסט_חבר[1], "|");
+    נדר(רשומה_0[0] == "2" && רשומה_0[4] == "OUT" && רשומה_0[5] == "200", "Newest history record mismatch");
+    נדר(רשומה_1[0] == "1" && רשומה_1[4] == "IN" && רשומה_1[5] == "750", "Older incoming history record mismatch");
+
+    קבוע היסט_גנ : רשימה<מחרוזת> = אסוף_היסטוריית_כתובת(צומת_א, גנ.address, 20);
+    נדר(אורך(היסט_גנ) >= 3, "Expected coinbase reward + transfer records in genesis validator history");
+
+    // 7. Verify wallet-file mining + append-only blocks.log & state_snapshot.bin persistence + STUN hook
+    קבוע תיקיית_ו2 : מחרוזת = "./tmp_test_v2_storage";
+    קבוע נתיב_כורה : מחרוזת = תיקיית_ו2 + "/miner_v2.key";
+    צור_תיקייה(תיקיית_ו2)?;
+    קבוע ארנק_כורה : מפתח_ארנק = צור_ארנק_אקראי();
+    שמור_קובץ_ארנק_מוצפן(נתיב_כורה, ארנק_כורה, "miner-v2-pass")?;
+
+    קבוע הג_כורה : הגדרות_צומת = הגדרות_צומת {
+        bind_host: "127.0.0.1",
+        public_host: "",
+        port: 26325,
+        bootstrap_peer: "",
+        data_dir: תיקיית_ו2 + "/chain_data",
+        minyan_size: 2,
+        shabbat_mode: "off",
+        difficulty_bits: 4,
+        seed_name: "ignored_when_wallet_supplied",
+        network_id: "v2-storage-net",
+        enable_upnp: שקר,
+        web_port: 0,
+        wallet_file: נתיב_כורה,
+        wallet_password: "miner-v2-pass",
+        web_dir: "",
+        relay_peer: "",
+        enable_stun: שקר,
+        seed_url: "",
+    };
+
+    // Clean any stale chain files before mining 11 fresh blocks to trigger height-10 snapshot + 1 tail block
+    צור_תיקייה(הג_כורה.data_dir)?;
+    כתוב_אטומי(הג_כורה.data_dir + "/blocks.log", "")?;
+    כתוב_אטומי(הג_כורה.data_dir + "/votes.log", "")?;
+    משתנה מצב_ו2 : מצב_שרשרת = צור_מצב_התחלתי_עם_מאמת(הג_כורה, ארנק_כורה, "wallet:" + נתיב_כורה);
+    שמור_שרשרת_לדיסק(מצב_ו2)?;
+    נדר(מצב_ו2.validator_addr == ארנק_כורה.address, "Validator address must match encrypted wallet file");
+    עבור מ_אי בתוך 0..11 {
+        הפק_ואשר_בלוק_מקומי(מצב_ו2)?;
+    }
+    נדר(מצב_ו2.height == 11, "Expected 11 mined blocks");
+    נדר(קיים_קובץ(הג_כורה.data_dir + "/blocks.log"), "Expected append-only blocks.log");
+    נדר(קיים_קובץ(הג_כורה.data_dir + "/state_snapshot.bin"), "Expected state_snapshot.bin at height 10");
+    קבוע יתרה_לפני_שחזור : שקל = יתרה_נטו_של_כתובת(מצב_ו2.utxos, ארנק_כורה.address, מצב_ו2.height);
+    נדר(יתרה_לפני_שחזור == 55000, "Expected 11 * 5000 AGR = 55000 AGR mined to wallet file");
+
+    // Reload from state_snapshot.bin (height 10) + tail block 11 in blocks.log via אתחל_או_טען_שרשרת
+    קבוע מצב_משוחזר : מצב_שרשרת = אתחל_או_טען_שרשרת(הג_כורה)?;
+    נדר(מצב_משוחזר.height == 11, "Snapshot + tail reload height mismatch");
+    נדר(מצב_משוחזר.tip_hash == מצב_ו2.tip_hash, "Snapshot + tail reload tip_hash mismatch");
+    נדר(מצב_משוחזר.validator_addr == ארנק_כורה.address, "Reloaded validator address must equal wallet address");
+    נדר(יתרה_נטו_של_כתובת(מצב_משוחזר.utxos, ארנק_כורה.address, מצב_משוחזר.height) == יתרה_לפני_שחזור, "Reloaded wallet UTXO balance mismatch");
+
+    // Verify STUN probe and external plugin GUI loading when present
+    קבוע ס_תוצ : תוצאה<מחרוזת, מחרוזת> = גלה_כתובת_stun("stun.l.google.com", 19302);
+    התאם ס_תוצ {
+        הצלחה(ס_אדר) => { נדר(אורך(ס_אדר) > 0, "STUN address must be non-empty"); },
+        שגיאה(_) => {},
+    }
+    אם קיים_קובץ("./gui/index.html") {
+        קבוע דף_תוסף : מחרוזת = קרא_קובץ_רשת_סטטי("./gui", "/")?;
+        נדר(אורך(דף_תוסף) > 500, "External GUI plugin HTML must load cleanly");
+    }
+
+    // 8. Verify DNS seed resolution & HTTP/HTTPS seed manifest validation builtins
+    קבוע דנס_תוצ : תוצאה<רשימה<מחרוזת>, מחרוזת> = גלה_זרעי_dns("localhost", 6130);
+    התאם דנס_תוצ {
+        הצלחה(ר_דנס) => {
+            נדר(אורך(ר_דנס) >= 1 && ר_דנס[0] == "127.0.0.1:6130", "DNS seed resolution for localhost:6130 mismatch");
+        },
+        שגיאה(שג_ד) => {
+            הדפס("DNS_ERR:", שג_ד);
+            נדר(שקר, "DNS seed resolution failed on localhost");
+        },
+    }
+    משתנה דחה_סכימה : בוליאני = שקר;
+    קבוע מ_רע : תוצאה<מחרוזת, מחרוזת> = משוך_רשימת_זרעים("ftp://invalid.example/seeds.txt");
+    התאם מ_רע {
+        שגיאה(_) => { דחה_סכימה = אמת; },
+        הצלחה(ת_ס) => {
+            // Allowed only if SHEKELD_SIM_SEED_MANIFEST override is active in environment
+            אם אורך(ת_ס) > 0 { דחה_סכימה = אמת; }
+        },
+    }
+    נדר(דחה_סכימה, "Seed manifest fetcher must reject unsupported URI schemes");
+
+    החזר הצלחה(0);
+}
+
+פונקציה ראשי() -> תוצאה<מספר, מחרוזת> {
+    בדוק_שערי_כלכלה_ואבטחה()?;
+    בדוק_שידוך_ולחיצת_יד_ורשת()?;
+    בדוק_שדרוגי_שימושיות_ומזלג()?;
+    קבוע מדדי_מאגר : רשימה<מספר> = סטטיסטיקת_מאגר();
+    נדר(מדדי_מאגר[0] >= 1 && מדדי_מאגר[1] >= 1 && מדדי_מאגר[2] >= 1 && מדדי_מאגר[3] >= 1, "Tea-Bag pool must record allocs, reuses, zero-scrubs, and OS retirements");
+    הדפס("ALL_SHEKELCHAIN_INTEGRATION_TESTS_PASSED", "pool_stats=", מדדי_מאגר);
+    החזר הצלחה(0);
+}

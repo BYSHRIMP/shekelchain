@@ -1,0 +1,201 @@
+// Unified Consensus Coordinator: Gematria Mining, Reverse Fee Auction, Quarantine & Finality
+// Module: shekelchain_jpp/consensus.jpp
+
+כלול "crypto.jpp";
+כלול "כלכלה.jpp";
+כלול "אבטחה.jpp";
+כלול "ledger.jpp";
+כלול "קונצנזוס.jpp";
+כלול "ניטור.jpp";
+
+פונקציה קליטת_עסקה_לרשת(מצב : מצב_שרשרת, ע : עסקה) -> תוצאה<מחרוזת, מחרוזת> {
+    אכוף_שבת_עסקה(מצב, זמן_עכשיו())?;
+    // Deduplicate against existing mempool and quarantine
+    עבור ק בתוך מצב.mempool {
+        אם ק.tx_id == ע.tx_id {
+            החזר הצלחה("ALREADY_IN_MEMPOOL");
+        }
+    }
+    עבור ס בתוך מצב.quarantine {
+        אם ס.tx.tx_id == ע.tx_id {
+            החזר הצלחה("ALREADY_IN_QUARANTINE");
+        }
+    }
+    // Reject transactions referencing unknown, already-spent, or mempool-locked UTXOs
+    אם ע.tx_type != "COINBASE" && ע.tx_type != "MAASER" {
+        עבור קל בתוך ע.inputs {
+            קבוע מפ_ק : מחרוזת = מפתח_יתרה(קל.tx_hash, קל.out_index);
+            אם !מכיל(מצב.utxos, מפ_ק) {
+                החזר שגיאה("ERR_MISSING_UTXO: Input UTXO is unknown or already spent");
+            }
+            עבור מ_ע בתוך מצב.mempool {
+                עבור מ_ק בתוך מ_ע.inputs {
+                    אם מפתח_יתרה(מ_ק.tx_hash, מ_ק.out_index) == מפ_ק {
+                        החזר שגיאה("ERR_MEMPOOL_UTXO_SPENT: Input UTXO already locked by pending mempool transaction");
+                    }
+                }
+            }
+        }
+    }
+    קבוע סיווג : מחרוזת = קבל_עסקה_עם_הסגר(מצב, ע)?;
+    החזר הצלחה(סיווג);
+}
+
+פונקציה שמור_הצעה_במפה(מפה_הצעות : מפה<מחרוזת, הצעת_נגד>, מפתח : מחרוזת, הצ : הצעת_נגד) -> ריק {
+    מפה_הצעות[מפתח] = הצ;
+}
+
+פונקציה רשום_הצעת_נגד_נכנסת(מצב : מצב_שרשרת, הצ : הצעת_נגד) -> תוצאה<מחרוזת, מחרוזת> {
+    קבוע מטען : מחרוזת = "OFFER|" + הצ.tx_id + "|" + הצ.validator_addr + "|" + למחרוזת(ערך_שקל(הצ.proposed_fee));
+    אם !אמת_חתימה(הצ.validator_pubkey, מטען, הצ.signature) {
+        החזר שגיאה("ERR_INVALID_COUNTER_OFFER_SIG: CounterOffer signature verification failed");
+    }
+    אם מכיל(מצב.counter_offers, הצ.tx_id) {
+        קבוע קיים : הצעת_נגד = מצב.counter_offers[הצ.tx_id];
+        אם הצ.proposed_fee < קיים.proposed_fee {
+            שמור_הצעה_במפה(מצב.counter_offers, הצ.tx_id, הצ);
+            החזר הצלחה("OFFER_UNDERCUT_ACCEPTED");
+        }
+        החזר הצלחה("OFFER_NOT_LOWER");
+    }
+    שמור_הצעה_במפה(מצב.counter_offers, הצ.tx_id, הצ);
+    החזר הצלחה("OFFER_RECORDED");
+}
+
+פונקציה בחר_בלוק_מנצח_מתחרה(א : בלוק, ב : בלוק) -> בוליאני {
+    // Returns אמת if block א strictly dominates block ב under (tx_count * 1000) / mean_settled_fee
+    קבוע ציון_א : מספר = חשב_ציון_בלוק(א.header.tx_count, א.header.mean_settled_fee);
+    קבוע ציון_ב : מספר = חשב_ציון_בלוק(ב.header.tx_count, ב.header.mean_settled_fee);
+    אם ציון_א != ציון_ב {
+        החזר ציון_א > ציון_ב;
+    }
+    קבוע בא : בתים = בתים_ממחרוזת(א.block_hash);
+    קבוע בב : בתים = בתים_ממחרוזת(ב.block_hash);
+    משתנה ק : מספר = אורך(בא);
+    אם אורך(בב) < ק {
+        ק = אורך(בב);
+    }
+    משתנה מ : מספר = 0;
+    כל_עוד מ < ק {
+        קבוע ב1 : מספר = בית_במקום(בא, מ);
+        קבוע ב2 : מספר = בית_במקום(בב, מ);
+        אם ב1 != ב2 {
+            החזר ב1 < ב2;
+        }
+        מ = מ + 1;
+    }
+    החזר אורך(בא) < אורך(בב);
+}
+
+פונקציה הפק_ואשר_בלוק_מקומי(מצב : מצב_שרשרת) -> תוצאה<בלוק, מחרוזת> {
+    אכוף_שבת_עסקה(מצב, זמן_עכשיו())?;
+    קבוע מועמד : בלוק = בנה_וכרה_בלוק_מועמד(מצב)?;
+    אמת_והחל_בלוק(מצב, מועמד)?;
+    הוסף_בלוק_ללוג(מצב, מועמד)?;
+    החזר הצלחה(מועמד);
+}
+
+פונקציה קבל_ואמת_בלוק_מרשת(מצב : מצב_שרשרת, ב : בלוק) -> תוצאה<מחרוזת, מחרוזת> {
+    אמת_והחל_בלוק(מצב, ב)?;
+    הוסף_בלוק_ללוג(מצב, ב)?;
+    החזר הצלחה(ב.block_hash);
+}
+
+פונקציה החלף_קצה_מזלג(מצב : מצב_שרשרת, ב : בלוק) -> תוצאה<מחרוזת, מחרוזת> {
+    אם ב.header.height != מצב.height || מצב.height < 1 {
+        החזר שגיאה("ERR_FORK_HEIGHT: Tip replacement applies strictly at current non-genesis height");
+    }
+    קבוע קצה_מקומי : בלוק = מצב.blocks[מצב.height];
+    אם קצה_מקומי.finalized {
+        החזר שגיאה("ERR_FORK_FINALIZED: Cannot replace Minyan-finalized chain tip");
+    }
+    אם !בחר_בלוק_מנצח_מתחרה(ב, קצה_מקומי) {
+        החזר הצלחה("FORK_KEPT_LOCAL_TIP");
+    }
+    משתנה זמני : מצב_שרשרת = שחזר_מצב_מתוך_רשימה(מצב, מצב.height - 1)?;
+    אמת_והחל_בלוק(זמני, ב)?;
+
+    // Preserve mempool txs and return any orphaned txs from replaced tip back to mempool
+    משתנה חדש_ממפול : רשימה<עסקה> = מצב.mempool;
+    עבור ע_ישן בתוך קצה_מקומי.txs {
+        אם ע_ישן.tx_type != "COINBASE" && ע_ישן.tx_type != "MAASER" {
+            משתנה בבלוק_החדש : בוליאני = שקר;
+            עבור ע_חד בתוך ב.txs {
+                אם ע_חד.tx_id == ע_ישן.tx_id {
+                    בבלוק_החדש = אמת;
+                    שבור;
+                }
+            }
+            אם !בבלוק_החדש {
+                דחוף(חדש_ממפול, ע_ישן);
+            }
+        }
+    }
+
+    מצב.blocks = זמני.blocks;
+    מצב.utxos = זמני.utxos;
+    מצב.subsidy_claims = זמני.subsidy_claims;
+    מצב.height = זמני.height;
+    מצב.tip_hash = זמני.tip_hash;
+    מצב.mempool = חדש_ממפול;
+    שמור_שרשרת_לדיסק(מצב)?;
+    החזר הצלחה("FORK_TIP_REPLACED");
+}
+
+פונקציה החלף_שרשרת_אם_טובה_יותר(מצב : מצב_שרשרת, שרשרת_מועמדת : רשימה<בלוק>) -> תוצאה<מספר, מחרוזת> {
+    אם אורך(שרשרת_מועמדת) < 1 {
+        החזר שגיאה("ERR_REORG_EMPTY: Candidate chain cannot be empty");
+    }
+    אם שרשרת_מועמדת[0].block_hash != מצב.blocks[0].block_hash {
+        החזר שגיאה("ERR_REORG_GENESIS_MISMATCH: Candidate chain belongs to a different Genesis / network_id");
+    }
+    קבוע אורך_מועמד : מספר = אורך(שרשרת_מועמדת);
+    קבוע אורך_מקומי : מספר = אורך(מצב.blocks);
+    אם אורך_מועמד < אורך_מקומי {
+        החזר הצלחה(0);
+    }
+    אם אורך_מועמד == אורך_מקומי {
+        קבוע קצה_מקומי : בלוק = מצב.blocks[אורך_מקומי - 1];
+        קבוע קצה_מועמד : בלוק = שרשרת_מועמדת[אורך_מועמד - 1];
+        אם קצה_מקומי.finalized || !בחר_בלוק_מנצח_מתחרה(קצה_מועמד, קצה_מקומי) {
+            החזר הצלחה(0);
+        }
+    }
+
+    // Revalidate entire candidate chain cleanly from height 0
+    משתנה בנק_בדיקה : מצב_שרשרת = שחזר_מצב_מתוך_רשימה(מצב, 0)?;
+    משתנה א : מספר = 1;
+    כל_עוד א < אורך_מועמד {
+        אמת_והחל_בלוק(בנק_בדיקה, שרשרת_מועמדת[א])?;
+        א = א + 1;
+    }
+
+    // Commit valid superior fork atomically and clean confirmed txs from mempool
+    משתנה ממתינות : רשימה<עסקה> = רשימה<עסקה>();
+    עבור מ_ע בתוך מצב.mempool {
+        משתנה אושרה : בוליאני = שקר;
+        עבור ב בתוך בנק_בדיקה.blocks {
+            עבור ע בתוך ב.txs {
+                אם ע.tx_id == מ_ע.tx_id {
+                    אושרה = אמת;
+                    שבור;
+                }
+            }
+            אם אושרה {
+                שבור;
+            }
+        }
+        אם !אושרה {
+            דחוף(ממתינות, מ_ע);
+        }
+    }
+
+    מצב.blocks = בנק_בדיקה.blocks;
+    מצב.utxos = בנק_בדיקה.utxos;
+    מצב.subsidy_claims = בנק_בדיקה.subsidy_claims;
+    מצב.height = בנק_בדיקה.height;
+    מצב.tip_hash = בנק_בדיקה.tip_hash;
+    מצב.mempool = ממתינות;
+    שמור_שרשרת_לדיסק(מצב)?;
+    החזר הצלחה(1);
+}

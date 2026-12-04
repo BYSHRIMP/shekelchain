@@ -1,0 +1,100 @@
+// Zero-Trust Mempool Quarantine, Genesis Provenance Audit & Anti-Spam PoW Gate
+// Module: shekelchain_jpp/אבטחה.jpp
+
+כלול "crypto.jpp";
+
+פונקציה חשב_סכום_פלטים(ע : עסקה) -> שקל {
+    משתנה סכום : שקל = 0;
+    עבור פל בתוך ע.outputs {
+        סכום = סכום + פל.amount;
+    }
+    החזר סכום;
+}
+
+פונקציה חשב_סכום_קלטים_ומקור(ע : עסקה, יתרות : מפה<מחרוזת, רשומת_יתרה>) -> תוצאה<שקל, מחרוזת> {
+    משתנה סכום : שקל = 0;
+    עבור קל בתוך ע.inputs {
+        קבוע מפ : מחרוזת = מפתח_יתרה(קל.tx_hash, קל.out_index);
+        אם !מכיל(יתרות, מפ) {
+            החזר שגיאה("ERR_MISSING_UTXO: Referenced input does not exist in active UTXO set");
+        }
+        קבוע רש : רשומת_יתרה = יתרות[מפ];
+        // Verify provenance lineage traces back to valid Genesis root or derived coinbase epoch
+        אם רש.origin_tag != "GENESIS" && רש.origin_tag != "GENESIS_DERIVED" {
+            החזר שגיאה("ERR_PROVENANCE_BREAK: UTXO origin cannot be traced to Genesis lineage");
+        }
+        סכום = סכום + רש.amount;
+    }
+    החזר הצלחה(סכום);
+}
+
+פונקציה בדוק_ארוחת_חינם_חשודה(ע : עסקה) -> מחרוזת {
+    אם ע.tx_type == "COINBASE" || ע.tx_type == "MAASER" || ע.tx_type == "איחוד_אבק" || ע.tx_type == "DUST_CONSOLIDATION" {
+        החזר "";
+    }
+    // Flag zero-fee or subsidized claims or abnormal fee-to-output ratios (< 0.1%)
+    אם ע.initial_fee_bid == 0 || ע.tx_type == "SUBSIDY" {
+        החזר "SUSPICIOUS_FREE_LUNCH: Zero-fee initial bid requires quarantine and PoW verification";
+    }
+    קבוע כתובת_שולח : מחרוזת = כתובת_מפתח(ע.sender_pubkey);
+    משתנה סכום_נמענים : מספר = 0;
+    עבור פל בתוך ע.outputs {
+        אם פל.recipient != כתובת_שולח {
+            סכום_נמענים = סכום_נמענים + ערך_שקל(פל.amount);
+        }
+    }
+    קבוע עמלה_מס : מספר = ערך_שקל(ע.initial_fee_bid);
+    אם סכום_נמענים >= 10000 && (עמלה_מס * 1000) < סכום_נמענים {
+        החזר "SUSPICIOUS_FREE_LUNCH: Abnormal fee-to-output ratio triggers 3-block quarantine";
+    }
+    החזר "";
+}
+
+פונקציה קבל_עסקה_עם_הסגר(מצב : מצב_שרשרת, ע : עסקה) -> תוצאה<מחרוזת, מחרוזת> {
+    אם !אמת_חתימת_עסקה(ע) {
+        החזר שגיאה("ERR_INVALID_TX_SIGNATURE: Transaction signature verification failed");
+    }
+    אם !אמת_אנטי_ספאם(ע) {
+        החזר שגיאה("ERR_ANTISPAM_POW_FAILED: Auxiliary anti-spam BLAKE3 work missing");
+    }
+
+    // Verify all inputs trace back to Genesis lineage
+    קבוע סכום_קל : שקל = חשב_סכום_קלטים_ומקור(ע, מצב.utxos)?;
+    קבוע סהכ_פל : שקל = חשב_סכום_פלטים(ע);
+    אם ע.tx_type == "TRANSFER" && סכום_קל < (סהכ_פל + ע.min_fee) {
+        החזר שגיאה("ERR_INSUFFICIENT_FUNDS: Input balance below output + min_fee");
+    }
+
+    קבוע דגל : מחרוזת = בדוק_ארוחת_חינם_חשודה(ע);
+    אם דגל != "" {
+        קבוע רש : רשומת_הסגר = רשומת_הסגר {
+            tx: ע,
+            admitted_height: מצב.height,
+            reason: דגל,
+            antispam_hash: גיבוב_אנטי_ספאם(ע.tx_id, ע.antispam_nonce),
+        };
+        דחוף(מצב.quarantine, רש);
+        החזר הצלחה("QUARANTINED:" + דגל);
+    }
+
+    דחוף(מצב.mempool, ע);
+    החזר הצלחה("MEMPOOL_ADMITTED");
+}
+
+פונקציה קדם_הסגר_בלוק(מצב : מצב_שרשרת) -> מספר {
+    משתנה נותרים : רשימה<רשומת_הסגר> = רשימה<רשומת_הסגר>();
+    משתנה קודמו : מספר = 0;
+    עבור רש בתוך מצב.quarantine {
+        קבוע גיל : מספר = מצב.height - רש.admitted_height;
+        אם גיל >= משך_הסגר_בלוקים() {
+            אם אמת_אנטי_ספאם(רש.tx) {
+                דחוף(מצב.mempool, רש.tx);
+                קודמו = קודמו + 1;
+            }
+        } אחרת {
+            דחוף(נותרים, רש);
+        }
+    }
+    מצב.quarantine = נותרים;
+    החזר קודמו;
+}
