@@ -1,1181 +1,2487 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en" dir="ltr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>shekel. — ShekelChain Treasury &amp; Node Console</title>
-  <meta name="theme-color" content="#090807" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SHEKELCHAIN // JEW++ L1 — Tactical Command & Wallet (shekeld v2.2.0)</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
-          },
-          colors: {
-            bg: '#090807',
-            card: '#13110e',
-            cardHover: '#191610',
-            surface: '#1c1812',
-            border: '#2e271c',
-            borderLight: '#493e2b',
-            accent: '#d4af37',
-            accentHover: '#e8c75a',
-          }
-        }
-      }
-    };
-  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700;800&family=Rubik:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
-    :root { color-scheme: dark; }
+    :root {
+      --bg-void: #080504;
+      --bg-card: #120c0a;
+      --bg-card-inner: #18100d;
+      --border-dim: #2b1c15;
+      --border-bright: #493024;
+      --accent-coral: #e88772;
+      --accent-amber: #e5b54c;
+      --accent-emerald: #34d399;
+      --accent-cyan: #38bdf8;
+      --text-main: #f4e2d4;
+      --text-muted: #967768;
+      --text-dim: #574136;
+      --glow-amber: rgba(229, 181, 76, 0.28);
+      --glow-coral: rgba(232, 135, 114, 0.24);
+    }
+
     * {
       box-sizing: border-box;
+      border-radius: 1px;
       scrollbar-width: thin;
-      scrollbar-color: #2e271c #090807;
+      scrollbar-color: #3b261c #080504;
+      color-scheme: dark;
     }
-    body {
-      background-color: #090807;
-      background-image:
-        radial-gradient(ellipse 70% 45% at 15% -5%, rgba(212, 175, 55, 0.11), transparent 60%),
-        radial-gradient(ellipse 55% 40% at 88% 8%, rgba(180, 130, 30, 0.06), transparent 55%);
-      color: #fbf8f1;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      -webkit-font-smoothing: antialiased;
+
+    .font-mono-hud {
+      font-family: 'JetBrains Mono', 'IBM Plex Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Hide native white/grey number input spin arrows completely */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
       margin: 0;
-      padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
     }
-    @media (min-width: 768px) {
-      body { padding-bottom: 2.75rem; }
-    }
-    .safe-bottom-nav { padding-bottom: calc(0.375rem + env(safe-area-inset-bottom, 0px)); }
-    .tabular-nums { font-variant-numeric: tabular-nums; }
-    body.privacy-mode .money-val {
-      filter: blur(8px);
-      user-select: none;
-      transition: filter 0.16s ease;
-    }
-    .money-val { transition: filter 0.16s ease; }
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: #090807; }
-    ::-webkit-scrollbar-thumb { background: #2e271c; border-radius: 9999px; }
-    ::-webkit-scrollbar-thumb:hover { background: #493e2b; }
-
-    .shekel-card {
-      position: relative;
-      background: linear-gradient(180deg, rgba(25, 22, 16, 0.94) 0%, rgba(16, 14, 11, 0.98) 100%);
-      border: 1px solid #2e271c;
-      box-shadow: 0 10px 30px -15px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(232, 199, 90, 0.07);
-      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.24s ease;
-    }
-    .shekel-card:hover {
-      border-color: #493e2b;
-      box-shadow: 0 14px 34px -14px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(212, 175, 55, 0.08), inset 0 1px 0 rgba(232, 199, 90, 0.12);
+    input[type="number"] {
+      -moz-appearance: textfield;
+      appearance: textfield;
     }
 
-    .vault-hero {
+    body {
+      margin: 0;
+      background-color: var(--bg-void);
+      background-image:
+        radial-gradient(ellipse at 70% 18%, rgba(229, 181, 76, 0.13) 0%, transparent 48%),
+        radial-gradient(ellipse at 16% 82%, rgba(232, 135, 114, 0.11) 0%, transparent 48%),
+        linear-gradient(180deg, #0d0807 0%, #060403 100%);
+      color: var(--text-main);
+      font-family: 'Rubik', 'JetBrains Mono', sans-serif;
+      font-variant-numeric: tabular-nums;
+      overflow-x: hidden;
+    }
+
+    /* Multi-Layered 3D Beveled Tactical Bento Module */
+    .hud-module {
       position: relative;
-      overflow: hidden;
       background:
-        radial-gradient(circle at 85% 22%, rgba(212, 175, 55, 0.14), transparent 52%),
-        linear-gradient(135deg, #1f190e 0%, #14110c 52%, #0e0c09 100%);
-      border: 1px solid #3c3221;
-      box-shadow: 0 18px 42px -18px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(245, 215, 118, 0.16);
-    }
-
-    .gold-coin-emblem {
-      background: radial-gradient(circle at 30% 25%, #fae69e 0%, #d4af37 52%, #8e6914 100%);
+        radial-gradient(120% 85% at 50% 0%, rgba(229, 181, 76, 0.045) 0%, transparent 60%),
+        repeating-linear-gradient(
+          -45deg,
+          rgba(255, 255, 255, 0.007) 0px,
+          rgba(255, 255, 255, 0.007) 2px,
+          transparent 2px,
+          transparent 8px
+        ),
+        linear-gradient(175deg, #18100d 0%, #110b09 55%, #0b0706 100%);
+      border: 1px solid var(--border-dim);
+      border-top-color: #462e23;
+      border-left-color: #38241b;
       box-shadow:
-        0 2px 14px rgba(212, 175, 55, 0.32),
-        inset 0 1px 2px rgba(255, 252, 235, 0.75),
-        inset 0 -2px 4px rgba(82, 56, 6, 0.55);
+        inset 0 1px 0 rgba(244, 226, 212, 0.07),
+        inset 0 -10px 24px rgba(0, 0, 0, 0.75),
+        0 14px 34px rgba(0, 0, 0, 0.88),
+        0 2px 6px rgba(0, 0, 0, 0.95);
+      transition: border-color 0.22s ease, box-shadow 0.22s ease, transform 0.22s ease;
     }
 
-    .gold-btn {
-      background: linear-gradient(180deg, #e5c358 0%, #cca22b 100%);
-      color: #161003;
-      box-shadow: 0 6px 18px -6px rgba(212, 175, 55, 0.45), inset 0 1px 0 rgba(255, 250, 224, 0.6);
-      transition: transform 0.14s ease, filter 0.16s ease, box-shadow 0.16s ease;
+    .hud-module:hover {
+      border-color: var(--border-bright);
+      border-top-color: rgba(229, 181, 76, 0.42);
+      box-shadow:
+        inset 0 1px 0 rgba(229, 181, 76, 0.14),
+        inset 0 -10px 26px rgba(0, 0, 0, 0.78),
+        0 18px 42px rgba(0, 0, 0, 0.94),
+        0 0 28px rgba(229, 181, 76, 0.09);
     }
-    .gold-btn:hover {
+
+    /* Muted Phosphor Corner Brackets */
+    .hud-module::before,
+    .hud-module::after {
+      content: '';
+      position: absolute;
+      width: 9px;
+      height: 9px;
+      pointer-events: none;
+      z-index: 16;
+    }
+    .hud-module::before {
+      top: -1px;
+      left: -1px;
+      border-top: 2px solid rgba(229, 181, 76, 0.75);
+      border-left: 2px solid rgba(229, 181, 76, 0.75);
+    }
+    .hud-module::after {
+      bottom: -1px;
+      right: -1px;
+      border-bottom: 2px solid rgba(232, 135, 114, 0.65);
+      border-right: 2px solid rgba(232, 135, 114, 0.65);
+    }
+
+    .crosshair-tl, .crosshair-tr, .crosshair-bl, .crosshair-br {
+      position: absolute;
+      width: 9px;
+      height: 9px;
+      line-height: 9px;
+      text-align: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9px;
+      color: rgba(229, 181, 76, 0.55);
+      pointer-events: none;
+      z-index: 17;
+      user-select: none;
+    }
+    .crosshair-tl { top: -5px; left: -5px; }
+    .crosshair-tr { top: -5px; right: -5px; }
+    .crosshair-bl { bottom: -5px; left: -5px; }
+    .crosshair-br { bottom: -5px; right: -5px; }
+
+    .module-header {
+      border-bottom: 1px solid #261812;
+      background:
+        linear-gradient(180deg, rgba(46, 30, 23, 0.52) 0%, rgba(20, 13, 10, 0.85) 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 235, 215, 0.05);
+    }
+
+    .module-badge {
+      background: linear-gradient(180deg, #2d1c15 0%, #1c110d 100%);
+      border: 1px solid rgba(229, 181, 76, 0.55);
+      color: var(--accent-amber);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 2px 6px rgba(0, 0, 0, 0.6);
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 800;
+    }
+
+    .module-badge-coral {
+      background: linear-gradient(180deg, #311916 0%, #1e100e 100%);
+      border: 1px solid rgba(232, 135, 114, 0.55);
+      color: var(--accent-coral);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 2px 6px rgba(0, 0, 0, 0.6);
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 800;
+    }
+
+    /* Recessed 3D Instrument Sub-Panels */
+    .tactical-subpanel {
+      background: linear-gradient(180deg, #130c0a 0%, #19100d 100%);
+      border: 1px solid #291b14;
+      border-bottom-color: #3a261d;
+      box-shadow:
+        inset 0 2px 8px rgba(0, 0, 0, 0.68),
+        0 1px 0 rgba(255, 235, 220, 0.03);
+    }
+
+    /* Deep Sunken CRT/Telemetry Well */
+    .recessed-well {
+      background: radial-gradient(circle at 50% 35%, #120b09 0%, #070404 100%);
+      border: 1px solid #241711;
+      border-bottom-color: #36231a;
+      box-shadow:
+        inset 0 3px 12px rgba(0, 0, 0, 0.88),
+        inset 0 0 24px rgba(0, 0, 0, 0.72),
+        0 1px 0 rgba(255, 235, 220, 0.03);
+    }
+
+    /* Tactile 3D Beveled Buttons & Inputs */
+    .tactical-btn {
+      background: linear-gradient(180deg, #211511 0%, #140d0a 100%);
+      border: 1px solid #38241b;
+      border-top-color: #4f3427;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 235, 220, 0.06),
+        0 2px 5px rgba(0, 0, 0, 0.7);
+      transition: all 0.15s ease;
+    }
+    .tactical-btn:hover {
+      background: linear-gradient(180deg, #291a15 0%, #18100d 100%);
+      border-color: rgba(229, 181, 76, 0.55);
+      box-shadow:
+        inset 0 1px 0 rgba(229, 181, 76, 0.15),
+        0 0 12px rgba(229, 181, 76, 0.14);
+    }
+    .tactical-btn:active {
+      transform: translateY(1px);
+      box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.85);
+    }
+
+    .tactical-cta {
+      background: linear-gradient(180deg, #f0c259 0%, #d49e35 100%);
+      border: 1px solid #f7d581;
+      border-bottom-color: #9e711d;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.42),
+        0 4px 16px rgba(229, 181, 76, 0.26);
+    }
+    .tactical-cta:hover {
       filter: brightness(1.06);
-      box-shadow: 0 8px 22px -6px rgba(212, 175, 55, 0.6), inset 0 1px 0 rgba(255, 250, 224, 0.75);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.5),
+        0 6px 22px rgba(229, 181, 76, 0.36);
     }
-    .gold-btn:active { transform: translateY(1px); }
+    .tactical-cta:active {
+      transform: translateY(1px);
+    }
 
-    @keyframes fadeSlideUp {
-      from { opacity: 0; transform: translateY(8px); }
-      to { opacity: 1; transform: translateY(0); }
+    .tactical-input {
+      background: #080504;
+      border: 1px solid #2b1c15;
+      border-bottom-color: #3d281e;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.85);
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
     }
-    .widget-enter { animation: fadeSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) both; }
-    @keyframes livePulse {
+    .tactical-input:focus {
+      outline: none;
+      border-color: rgba(229, 181, 76, 0.65);
+      box-shadow:
+        inset 0 2px 6px rgba(0, 0, 0, 0.85),
+        0 0 10px rgba(229, 181, 76, 0.16);
+    }
+
+    /* Diagonal Caution Accent Strip */
+    .hazard-ruler {
+      height: 3px;
+      background: repeating-linear-gradient(
+        -55deg,
+        rgba(229, 181, 76, 0.28),
+        rgba(229, 181, 76, 0.28) 4px,
+        transparent 4px,
+        transparent 9px
+      );
+    }
+
+    /* Animated Pipeline Flow Strokes */
+    @keyframes dashStream {
+      to { stroke-dashoffset: -24; }
+    }
+    .pipeline-flow {
+      stroke-dasharray: 4 4;
+      animation: dashStream 0.9s linear infinite;
+    }
+
+    /* Marquee Ticker */
+    @keyframes tickerMove {
+      0% { transform: translateX(0%); }
+      100% { transform: translateX(-50%); }
+    }
+    .marquee-inner {
+      display: flex;
+      width: max-content;
+      animation: tickerMove 34s linear infinite;
+    }
+    .marquee-inner:hover {
+      animation-play-state: paused;
+    }
+
+    @keyframes pulseDot {
       0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.42; transform: scale(0.84); }
+      50% { opacity: 0.35; transform: scale(0.8); }
     }
-    .live-pulse { animation: livePulse 2s ease-in-out infinite; }
-    .modal-backdrop { background: rgba(7, 6, 4, 0.82); backdrop-filter: blur(10px); }
-    .modal-enter { animation: fadeSlideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1) both; }
+    .live-pulse {
+      animation: pulseDot 1.4s ease-in-out infinite;
+    }
+
+    .modal-backdrop {
+      background: rgba(7, 5, 4, 0.88);
+      backdrop-filter: blur(7px);
+    }
   </style>
 </head>
-<body class="selection:bg-amber-500/30 selection:text-amber-100">
+<body class="min-h-screen flex flex-col justify-between selection:bg-[#e5b54c]/30 selection:text-[#f4e2d4]">
 
-  <!-- Sticky Glass Header -->
-  <header class="sticky top-0 z-40 h-14 bg-[#090807]/88 backdrop-blur-xl border-b border-border">
-    <div class="max-w-7xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-3">
-      <div class="flex items-center gap-5">
-        <a href="#overview" onclick="switchTab('overview'); return false;" class="flex items-center gap-2.5 text-lg font-bold tracking-tight text-amber-50">
-          <span class="w-7 h-7 rounded-full gold-coin-emblem flex items-center justify-center text-[#1a1304] shrink-0 border border-amber-200/40">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <polygon points="12 3 19.6 16.2 4.4 16.2 12 3"/>
-              <polygon points="12 21 4.4 7.8 19.6 7.8 12 21"/>
-            </svg>
-          </span>
-          <span>shekel<span class="text-accent">.</span></span>
-          <span id="netChip" class="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-surface border border-border text-amber-200/85">net</span>
-        </a>
+  <!-- TOAST NOTIFICATION STACK -->
+  <div id="toast-container" class="fixed top-16 right-3 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
 
-        <!-- Desktop Navigation Pills -->
-        <nav class="hidden md:flex items-center gap-1 bg-card border border-border rounded-full p-1">
-          <button id="nav-overview" onclick="switchTab('overview')" class="tab-pill px-3.5 py-1 rounded-full text-xs font-semibold transition-colors bg-accent text-[#140e02]">Overview</button>
-          <button id="nav-ledger" onclick="switchTab('ledger')" class="tab-pill px-3.5 py-1 rounded-full text-xs font-medium transition-colors text-slate-400 hover:text-amber-100">Ledger</button>
-          <button id="nav-wallet" onclick="switchTab('wallet')" class="tab-pill px-3.5 py-1 rounded-full text-xs font-medium transition-colors text-slate-400 hover:text-amber-100">Wallet</button>
-          <button id="nav-network" onclick="switchTab('network')" class="tab-pill px-3.5 py-1 rounded-full text-xs font-medium transition-colors text-slate-400 hover:text-amber-100">Network</button>
-        </nav>
+  <!-- MODAL: CONNECTION SETTINGS (Token & Base URL) -->
+  <div id="settings-modal" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center p-4" onclick="if(event.target===this) closeModal('settings-modal')">
+    <div class="hud-module w-full max-w-md p-4">
+      <span class="crosshair-tl">+</span><span class="crosshair-tr">+</span><span class="crosshair-bl">+</span><span class="crosshair-br">+</span>
+      <div class="flex items-center justify-between pb-2.5 mb-3 border-b border-[var(--border-dim)]">
+        <div class="flex items-center gap-2">
+          <span class="module-badge px-1.5 py-0.5 text-[10px]">CFG</span>
+          <h3 class="text-xs font-bold uppercase tracking-wider font-mono-hud">DAEMON CONNECTION // SHEKELD</h3>
+        </div>
+        <button onclick="closeModal('settings-modal')" class="px-2 py-0.5 border border-[var(--border-dim)] text-[10px] text-[var(--text-muted)] hover:text-[var(--text-main)] font-mono-hud cursor-pointer">ESC</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block text-[10px] uppercase tracking-wider text-[var(--text-muted)] font-mono-hud mb-1">API BASE URL (EMPTY = CURRENT HOST)</label>
+          <input id="cfg-base-url" type="text" placeholder="http://127.0.0.1:8130" class="w-full bg-[var(--bg-void)] border border-[var(--border-dim)] focus:border-[var(--accent-amber)] px-2.5 py-1.5 text-xs font-mono-hud text-[var(--text-main)] focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-[10px] uppercase tracking-wider text-[var(--text-muted)] font-mono-hud mb-1">X-SHEKEL-TOKEN (32 HEX)</label>
+          <input id="cfg-token" type="password" placeholder="Paste token from ?token=..." class="w-full bg-[var(--bg-void)] border border-[var(--border-dim)] focus:border-[var(--accent-amber)] px-2.5 py-1.5 text-xs font-mono-hud text-[var(--accent-amber)] focus:outline-none" />
+        </div>
+        <div class="flex items-center justify-between pt-2 border-t border-[var(--border-dim)]">
+          <button onclick="toggleDemoFallback(true)" class="px-2.5 py-1.5 border border-[var(--border-bright)] bg-[var(--bg-card-inner)] text-[10px] font-mono-hud uppercase text-[var(--accent-coral)] hover:brightness-110 cursor-pointer">
+            ENABLE DEMO SIMULATION
+          </button>
+          <button onclick="saveConnectionConfig()" class="px-3.5 py-1.5 bg-[var(--accent-amber)] text-[#0c0908] font-bold text-[11px] font-mono-hud uppercase hover:brightness-110 cursor-pointer">
+            SAVE &amp; CONNECT
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CONTACTS ADDRESS BOOK -->
+  <div id="contacts-modal" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center p-4" onclick="if(event.target===this) closeModal('contacts-modal')">
+    <div class="hud-module w-full max-w-lg p-4">
+      <span class="crosshair-tl">+</span><span class="crosshair-tr">+</span><span class="crosshair-bl">+</span><span class="crosshair-br">+</span>
+      <div class="flex items-center justify-between pb-2.5 mb-3 border-b border-[var(--border-dim)]">
+        <div class="flex items-center gap-2">
+          <span class="module-badge-coral px-1.5 py-0.5 text-[10px]">BOOK</span>
+          <h3 class="text-xs font-bold uppercase tracking-wider font-mono-hud">CONTACTS DIRECTORY // PEER ALIASES</h3>
+        </div>
+        <button onclick="closeModal('contacts-modal')" class="px-2 py-0.5 border border-[var(--border-dim)] text-[10px] text-[var(--text-muted)] hover:text-[var(--text-main)] font-mono-hud cursor-pointer">ESC</button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 mb-3">
+        <input id="new-contact-name" type="text" placeholder="Alias (e.g. Moshe / Friend)" class="sm:col-span-4 bg-[var(--bg-void)] border border-[var(--border-dim)] focus:border-[var(--accent-amber)] px-2.5 py-1.5 text-xs text-[var(--text-main)] focus:outline-none" />
+        <input id="new-contact-addr" type="text" placeholder="SHK1..." class="sm:col-span-6 bg-[var(--bg-void)] border border-[var(--border-dim)] focus:border-[var(--accent-amber)] px-2.5 py-1.5 text-xs font-mono-hud text-[var(--text-main)] focus:outline-none" />
+        <button onclick="addContact()" class="sm:col-span-2 bg-[var(--accent-amber)] text-[#0c0908] font-bold text-xs font-mono-hud uppercase py-1.5 hover:brightness-110 cursor-pointer">+ ADD</button>
+      </div>
+      <div id="contacts-list" class="max-h-60 overflow-y-auto divide-y divide-[var(--border-dim)] border border-[var(--border-dim)] bg-[var(--bg-void)]"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: SEEDS & INVITE INSPECTOR -->
+  <div id="seeds-modal" class="modal-backdrop fixed inset-0 z-50 hidden items-center justify-center p-4" onclick="if(event.target===this) closeModal('seeds-modal')">
+    <div class="hud-module w-full max-w-lg p-4">
+      <span class="crosshair-tl">+</span><span class="crosshair-tr">+</span><span class="crosshair-bl">+</span><span class="crosshair-br">+</span>
+      <div class="flex items-center justify-between pb-2.5 mb-3 border-b border-[var(--border-dim)]">
+        <div class="flex items-center gap-2">
+          <span class="module-badge px-1.5 py-0.5 text-[10px]">NET</span>
+          <h3 class="text-xs font-bold uppercase tracking-wider font-mono-hud">INVITE URI &amp; GET /api/seeds</h3>
+        </div>
+        <button onclick="closeModal('seeds-modal')" class="px-2 py-0.5 border border-[var(--border-dim)] text-[10px] text-[var(--text-muted)] hover:text-[var(--text-main)] font-mono-hud cursor-pointer">ESC</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <div class="flex items-center justify-between text-[10px] text-[var(--text-muted)] font-mono-hud mb-1">
+            <span>SHEKEL-INVITE URI</span>
+            <button onclick="copyText(document.getElementById('modal-invite-code').textContent, 'Invite URI copied to clipboard')" class="text-[var(--accent-amber)] hover:underline cursor-pointer">[COPY]</button>
+          </div>
+          <div id="modal-invite-code" class="p-2 bg-[var(--bg-void)] border border-[var(--border-dim)] font-mono-hud text-[11px] text-[var(--accent-amber)] break-all">
+            SHEKEL-INVITE/...
+          </div>
+        </div>
+        <div>
+          <div class="flex items-center justify-between text-[10px] text-[var(--text-muted)] font-mono-hud mb-1">
+            <span>GET /api/seeds (text/plain)</span>
+            <button onclick="fetchSeedsText()" class="text-[var(--accent-coral)] hover:underline cursor-pointer">[REFRESH]</button>
+          </div>
+          <pre id="modal-seeds-output" class="p-2.5 bg-[var(--bg-void)] border border-[var(--border-dim)] font-mono-hud text-[11px] text-[var(--text-main)] max-h-44 overflow-y-auto whitespace-pre-wrap">Loading /api/seeds...</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOP COMMAND HEADER BAR -->
+  <header class="sticky top-0 z-30 border-b border-[var(--border-bright)] bg-gradient-to-b from-[#130d0b]/95 to-[#090605]/95 backdrop-blur-md shadow-[0_8px_28px_rgba(0,0,0,0.85)]">
+    <div class="hazard-ruler w-full"></div>
+    <div class="max-w-[1780px] mx-auto px-3 py-2 flex flex-wrap items-center justify-between gap-2.5">
+
+      <!-- Left: Brand Identity + Tactical Node Telemetry -->
+      <div class="flex items-center gap-3">
+        <!-- Tactical Magen David / L1 Emblem with Corner Reticle -->
+        <div class="w-10 h-10 border border-[var(--accent-amber)]/65 bg-gradient-to-b from-[#261913] to-[#120b09] flex items-center justify-center relative shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_4px_14px_rgba(229,181,76,0.18)]">
+          <span class="absolute top-0 left-0 text-[7px] font-mono-hud text-[var(--accent-coral)] leading-none p-0.5">L1</span>
+          <svg class="w-5 h-5 text-[var(--accent-amber)] drop-shadow-[0_0_6px_rgba(229,181,76,0.45)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+            <polygon points="12 2 21 17 3 17"></polygon>
+            <polygon points="12 22 21 7 3 7"></polygon>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-mono-hud font-extrabold text-xs sm:text-sm tracking-wider uppercase text-[var(--text-main)]">
+              SHEKELCHAIN <span class="text-[var(--accent-amber)]">// JEW++ L1</span>
+            </span>
+            <span class="px-1.5 py-0.5 text-[9px] font-mono-hud bg-[#1d130f] border border-[var(--border-bright)] text-[var(--accent-coral)] font-bold shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
+              shekeld v2.2.0
+            </span>
+            <span class="hidden xl:inline-block px-1.5 py-0.5 text-[9px] font-mono-hud bg-[#111915] border border-[var(--accent-emerald)]/35 text-[var(--accent-emerald)]">
+              SYS-SEC: LEVEL-18 (חי)
+            </span>
+          </div>
+          <div class="flex items-center gap-2 text-[10px] font-mono-hud mt-0.5">
+            <span id="conn-badge" class="inline-flex items-center gap-1.5 text-[var(--accent-amber)]">
+              <span id="conn-dot" class="w-2 h-2 bg-[var(--accent-amber)] live-pulse"></span>
+              <span id="conn-status-text">CONNECTING...</span>
+            </span>
+            <span class="text-[var(--text-dim)]">|</span>
+            <span id="hdr-net-id" class="text-[var(--text-muted)]">shekel-mainnet</span>
+            <span class="text-[var(--text-dim)] hidden sm:inline">|</span>
+            <span id="hdr-shabbat-badge" class="hidden sm:inline text-[var(--accent-emerald)]">SHABBAT: FAST</span>
+            <span class="text-[var(--text-dim)] hidden md:inline">|</span>
+            <span id="hdr-utc-clock" class="hidden md:inline text-[var(--text-muted)]">UTC 00:00:00</span>
+          </div>
+        </div>
       </div>
 
+      <!-- Center: High-Density Command Telemetry Strip -->
+      <div class="recessed-well flex items-center px-3.5 py-1.5 gap-3 sm:gap-4">
+        <div>
+          <div class="text-[8px] uppercase tracking-widest text-[var(--text-muted)] font-mono-hud">BLK HEIGHT</div>
+          <div id="hdr-height" class="text-sm sm:text-base font-extrabold font-mono-hud text-[var(--text-main)]">0</div>
+        </div>
+        <div class="h-7 w-[1px] bg-[var(--border-dim)]"></div>
+        <div>
+          <div class="text-[8px] uppercase tracking-widest text-[var(--text-muted)] font-mono-hud">VAULT BAL ₪</div>
+          <div id="hdr-balance" class="text-sm sm:text-base font-extrabold font-mono-hud text-[var(--accent-amber)] drop-shadow-[0_0_8px_rgba(229,181,76,0.25)]">0.00</div>
+        </div>
+        <div class="h-7 w-[1px] bg-[var(--border-dim)]"></div>
+        <div>
+          <div class="text-[8px] uppercase tracking-widest text-[var(--text-muted)] font-mono-hud">TZEDAKAH ₪</div>
+          <div id="hdr-tzedakah" class="text-sm sm:text-base font-extrabold font-mono-hud text-[var(--accent-coral)]">500.00</div>
+        </div>
+        <div class="h-7 w-[1px] bg-[var(--border-dim)]"></div>
+        <div>
+          <div class="text-[8px] uppercase tracking-widest text-[var(--text-muted)] font-mono-hud">MINYAN BFT</div>
+          <div id="hdr-minyan" class="text-sm sm:text-base font-extrabold font-mono-hud text-[var(--accent-emerald)]">1/2</div>
+        </div>
+        <div class="hidden xl:block h-7 w-[1px] bg-[var(--border-dim)]"></div>
+        <div class="hidden xl:block">
+          <div class="text-[8px] uppercase tracking-widest text-[var(--text-muted)] font-mono-hud">SUPPLY ₪</div>
+          <div id="hdr-supply" class="text-sm sm:text-base font-extrabold font-mono-hud text-[var(--text-main)]">15,500</div>
+        </div>
+      </div>
+
+      <!-- Right: Tactical Action Controls -->
       <div class="flex items-center gap-2">
-        <button id="pollToggleBtn" onclick="togglePolling()" title="Pause / Resume telemetry polling" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-card border border-border hover:border-borderLight text-xs font-medium text-amber-100 transition-colors">
-          <span id="liveDot" class="w-2 h-2 rounded-full bg-emerald-400 live-pulse"></span>
-          <span id="liveLabel" class="hidden sm:inline">Live</span>
+        <button onclick="openContactsModal()" class="tactical-btn px-2.5 py-1.5 text-[10px] font-mono-hud font-bold uppercase text-[var(--text-main)] cursor-pointer">
+          CONTACTS
         </button>
 
-        <button id="tokenStatusBtn" onclick="openModal('tokenModal')" title="Session API Token" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-card border border-border hover:border-borderLight text-xs font-medium text-amber-100 transition-colors">
-          <svg class="w-3.5 h-3.5 text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
-          <span id="tokenStateText" class="hidden sm:inline">Auth</span>
+        <button onclick="openSeedsModal()" class="tactical-btn hidden sm:inline-block px-2.5 py-1.5 text-[10px] font-mono-hud font-bold uppercase text-[var(--accent-coral)] cursor-pointer">
+          SEEDS/NET
         </button>
 
-        <button onclick="togglePrivacy()" title="Toggle Privacy Mode (P)" class="p-2 rounded-xl bg-card border border-border hover:border-borderLight text-slate-400 hover:text-amber-200 transition-colors">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+        <button onclick="openSettingsModal()" class="tactical-btn px-2.5 py-1.5 text-[10px] font-mono-hud font-bold uppercase text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer" title="API Token & Node Settings">
+          API/TOKEN
         </button>
 
-        <button onclick="openModal('sendModal')" class="gold-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold">
-          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
-          <span>Send</span>
+        <!-- Primary Tactical Send CTA -->
+        <button onclick="focusSendForm()" class="tactical-cta px-3.5 py-1.5 text-[#0c0908] font-mono-hud font-extrabold text-xs tracking-wider uppercase cursor-pointer">
+          [ SEND ₪ ]
         </button>
-
-        <button onclick="openModal('helpModal')" title="Keyboard Shortcuts (?)" class="hidden sm:inline-flex p-2 rounded-xl bg-card border border-border hover:border-borderLight text-slate-400 hover:text-amber-200 transition-colors text-xs font-semibold w-8 h-8 items-center justify-center">?</button>
       </div>
     </div>
   </header>
 
-  <main class="max-w-7xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
+  <!-- MAIN TACTICAL BENTO GRID -->
+  <main class="max-w-[1780px] w-full mx-auto p-3 space-y-3 flex-1">
 
-    <!-- TAB 1: OVERVIEW -->
-    <section id="tab-overview" class="tab-section space-y-6">
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <!-- Hero Treasury Balance Card -->
-        <div class="lg:col-span-2 vault-hero widget-enter rounded-2xl p-6 sm:p-7 flex flex-col justify-between gap-6">
-          <!-- Subtle decorative coin watermark -->
-          <svg class="pointer-events-none absolute -right-10 -bottom-10 w-56 h-56 text-amber-300 opacity-[0.045]" viewBox="0 0 120 120" fill="none" stroke="currentColor">
-            <circle cx="60" cy="60" r="54" stroke-width="2" stroke-dasharray="4 3"/>
-            <circle cx="60" cy="60" r="46" stroke-width="1.5"/>
-            <polygon points="60 22 93 79 27 79 60 22" stroke-width="2"/>
-            <polygon points="60 98 27 41 93 41 60 98" stroke-width="2"/>
-          </svg>
+    <!-- TOP ROW: MODULE 01 (ARNAK WALLET & SEND) [5 cols] + MODULE 02 (3D PARTICLE RADAR & CONSTELLATION) [7 cols] -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
 
-          <div class="relative flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-amber-200/75">
-                <span>Treasury Vault Balance</span>
-                <span id="walletSourcePill" class="px-2.5 py-0.5 rounded-full bg-surface/90 border border-borderLight/60 text-[11px] normal-case tracking-normal text-accent">wallet</span>
-              </div>
-              <div class="mt-2.5 flex items-baseline gap-3 flex-wrap">
-                <div id="heroShk" class="money-val tabular-nums text-4xl sm:text-5xl font-extrabold tracking-tight bg-gradient-to-r from-amber-50 via-amber-100 to-amber-300 bg-clip-text text-transparent">0.00 SHK</div>
-                <div id="heroAgr" class="money-val tabular-nums text-sm font-medium text-amber-300/80">0 AGR</div>
-              </div>
-              <div class="mt-3.5 flex items-center gap-2 flex-wrap">
-                <code id="heroAddr" class="text-xs font-mono text-amber-100/90 bg-[#0d0b08]/80 border border-border px-2.5 py-1 rounded-lg break-all">--</code>
-                <button onclick="copyText(state.status?.validator_addr || '', 'Address copied to clipboard')" class="px-2.5 py-1 rounded-lg bg-surface hover:bg-cardHover border border-border hover:border-borderLight text-xs text-amber-200 transition-colors">Copy</button>
-              </div>
-            </div>
+      <!-- MODULE 01: ARNAK VAULT (WALLET + QUICK ACTIONS + TRANSFER TERMINAL) -->
+      <section class="hud-module lg:col-span-5 flex flex-col justify-between">
+        <span class="crosshair-tl">+</span><span class="crosshair-tr">+</span><span class="crosshair-bl">+</span><span class="crosshair-br">+</span>
 
-            <div id="shabbatPill" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-              <span id="shabbatText">Shabbat: Active</span>
-            </div>
+        <!-- Module Header -->
+        <div class="module-header px-3 py-2 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="module-badge px-1.5 py-0.5 text-[10px]">01</span>
+            <h2 class="text-xs font-bold tracking-wider uppercase font-mono-hud">ARNAK VAULT · ארנק // KEYSTORE</h2>
           </div>
-
-          <div class="relative flex flex-wrap items-center gap-2.5 pt-3 border-t border-border/80">
-            <button onclick="openModal('sendModal')" class="gold-btn px-4 py-2 rounded-xl text-xs font-bold">Transfer SHK</button>
-            <button onclick="claimSubsidy()" class="px-4 py-2 rounded-xl bg-surface hover:bg-cardHover border border-border hover:border-borderLight text-amber-100 text-xs font-medium transition-colors">Claim 5 AGR Tzedakah</button>
-            <button onclick="consolidateDust()" class="px-4 py-2 rounded-xl bg-surface hover:bg-cardHover border border-border hover:border-borderLight text-amber-100 text-xs font-medium transition-colors">Consolidate Dust</button>
-            <button onclick="copyText(state.status?.invite_code || '', 'Peer invite code copied')" class="px-4 py-2 rounded-xl bg-surface hover:bg-cardHover border border-border hover:border-borderLight text-amber-200/85 text-xs font-medium transition-colors sm:ml-auto">Copy Invite Code</button>
+          <div class="flex items-center gap-2 text-[10px] font-mono-hud">
+            <span id="wallet-utxo-badge" class="px-1.5 py-0.5 bg-[var(--bg-void)] border border-[var(--border-dim)] text-[var(--accent-amber)]">UTXO: 0</span>
+            <span class="px-1.5 py-0.5 bg-[#1b2922] border border-[var(--accent-emerald)]/50 text-[var(--accent-emerald)] font-bold">ARMED</span>
           </div>
         </div>
 
-        <!-- Secondary Connectivity & Storage Card -->
-        <div class="shekel-card widget-enter rounded-2xl p-6 flex flex-col justify-between gap-4">
-          <div>
-            <div class="text-xs font-semibold uppercase tracking-wider text-amber-200/75">Connectivity &amp; Storage</div>
-            <div class="mt-3.5 space-y-2.5 text-sm">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-slate-400">Transport</span>
-                <span id="transportVal" class="font-medium text-amber-100 text-right">Direct P2P</span>
-              </div>
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-slate-400">STUN Endpoint</span>
-                <span id="stunVal" class="tabular-nums font-mono text-xs text-slate-300">Disabled</span>
-              </div>
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-slate-400">Storage Engine</span>
-                <span id="storageVal" class="font-mono text-xs text-emerald-300">append_log+snapshot</span>
-              </div>
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-slate-400">Web Plugin</span>
-                <span id="guiModeVal" class="font-mono text-xs text-accent">external</span>
-              </div>
-            </div>
-          </div>
-          <div class="pt-3 border-t border-border/80">
-            <div class="text-[11px] uppercase tracking-wider text-slate-500">Chain Tip Digest</div>
-            <div id="tipDigestVal" class="mt-1 font-mono text-xs text-amber-100/80 break-all">--</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 4 KPI Cards -->
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="shekel-card rounded-2xl p-4">
-          <div class="text-xs text-slate-400">Chain Height</div>
-          <div id="kpiHeight" class="tabular-nums mt-1.5 text-2xl font-bold text-amber-50">--</div>
-          <div id="kpiFinalized" class="mt-1 text-xs text-emerald-400">-- finalized blocks</div>
-        </div>
-        <div class="shekel-card rounded-2xl p-4">
-          <div class="flex items-center justify-between text-xs text-slate-400">
-            <span>Minyan Quorum</span>
-            <span id="kpiMinyanPct" class="tabular-nums text-[11px] text-accent">0%</span>
-          </div>
-          <div id="kpiMinyan" class="tabular-nums mt-1.5 text-2xl font-bold text-amber-50">--</div>
-          <div class="mt-2 h-1.5 w-full rounded-full bg-surface overflow-hidden border border-border/60">
-            <div id="kpiMinyanBar" class="h-full rounded-full bg-gradient-to-r from-amber-500 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
-          </div>
-          <div id="kpiMinyanState" class="mt-1 text-[11px] text-slate-400">Synchronizing</div>
-        </div>
-        <div class="shekel-card rounded-2xl p-4">
-          <div class="text-xs text-slate-400">Gematria Hashrate</div>
-          <div id="kpiHashrate" class="tabular-nums mt-1.5 text-2xl font-bold text-amber-50">0 H/s</div>
-          <div id="kpiMined" class="mt-1 text-xs text-accent">0 local blocks mined</div>
-        </div>
-        <div class="shekel-card rounded-2xl p-4">
-          <div class="text-xs text-slate-400">Host Telemetry</div>
-          <div id="kpiTemp" class="tabular-nums mt-1.5 text-2xl font-bold text-amber-50">--</div>
-          <div id="kpiMempool" class="mt-1 text-xs text-slate-400">0 mempool / 0 quarantine</div>
-        </div>
-      </div>
-
-      <!-- Balance & Block Activity Chart -->
-      <div class="shekel-card rounded-2xl p-5">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <div>
-            <h2 class="text-sm font-semibold text-amber-50">Treasury Balance Trajectory</h2>
-            <p class="text-xs text-slate-400">Live balance curve sampled across recent telemetry intervals.</p>
-          </div>
-          <div class="flex items-center gap-3">
-            <span id="chartDeltaLabel" class="money-val tabular-nums text-xs font-medium text-emerald-300"></span>
-            <span id="chartRangeLabel" class="text-xs font-mono px-2.5 py-0.5 rounded-full bg-surface border border-border text-accent">0 samples</span>
-          </div>
-        </div>
-        <div class="relative w-full h-40 rounded-xl bg-[#0c0a07] border border-border/90 p-3">
-          <div id="chartMinMax" class="flex justify-between text-[10px] font-mono text-slate-500 mb-1">
-            <span id="chartMaxLbl">--</span>
-            <span id="chartMinLbl">--</span>
-          </div>
-          <svg id="telemetryChart" class="w-full h-28" viewBox="0 0 600 120" preserveAspectRatio="none">
-            <defs>
-              <linearGradient id="goldArea" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#d4af37" stop-opacity="0.38"/>
-                <stop offset="100%" stop-color="#d4af37" stop-opacity="0.0"/>
-              </linearGradient>
-            </defs>
-            <line x1="0" y1="30" x2="600" y2="30" stroke="#241e15" stroke-width="1" stroke-dasharray="4 4"/>
-            <line x1="0" y1="60" x2="600" y2="60" stroke="#241e15" stroke-width="1" stroke-dasharray="4 4"/>
-            <line x1="0" y1="90" x2="600" y2="90" stroke="#241e15" stroke-width="1" stroke-dasharray="4 4"/>
-            <path id="chartAreaPath" d="" fill="url(#goldArea)"/>
-            <path id="chartLinePath" d="" fill="none" stroke="#e5c358" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle id="chartEndDot" cx="-10" cy="-10" r="4" fill="#fae69e" stroke="#14110c" stroke-width="1.5"/>
-          </svg>
-        </div>
-      </div>
-
-      <!-- Blocks & Mempool Grid -->
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <div class="lg:col-span-2 shekel-card rounded-2xl p-5">
-          <div class="flex items-center justify-between mb-4">
-            <h2 class="text-sm font-semibold text-amber-50">Recent Blocks</h2>
-            <span class="text-xs text-slate-400">Latest 10</span>
-          </div>
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs">
-              <thead>
-                <tr class="text-slate-400 border-b border-border">
-                  <th class="pb-2.5 font-medium">Height</th>
-                  <th class="pb-2.5 font-medium">Digest</th>
-                  <th class="pb-2.5 font-medium">Validator</th>
-                  <th class="pb-2.5 font-medium">Txs</th>
-                  <th class="pb-2.5 font-medium">Score</th>
-                  <th class="pb-2.5 font-medium text-right">Finality</th>
-                </tr>
-              </thead>
-              <tbody id="blocksTable" class="divide-y divide-border/60 tabular-nums">
-                <tr><td colspan="6" class="py-6 text-center text-slate-500">Awaiting telemetry...</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div class="shekel-card rounded-2xl p-5">
-          <div class="flex items-center justify-between mb-4">
-            <h2 class="text-sm font-semibold text-amber-50">Mempool Queue</h2>
-            <span id="mempoolBadge" class="text-xs px-2 py-0.5 rounded-full bg-surface border border-border text-amber-200">0</span>
-          </div>
-          <div id="mempoolList" class="space-y-2.5 text-xs">
-            <div class="py-6 text-center text-slate-500">Mempool empty</div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 2: LEDGER / HISTORY -->
-    <section id="tab-ledger" class="tab-section hidden space-y-5">
-      <div class="shekel-card rounded-2xl p-5 space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 class="text-base font-semibold text-amber-50">Address Balance &amp; Ledger Explorer</h2>
-            <p class="text-xs text-slate-400 mt-0.5">Query verified UTXO balances and transaction history for any SHK1 address.</p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <div class="flex items-center gap-1.5 bg-surface border border-border rounded-xl p-1">
-              <button onclick="setHistoryFilter('ALL')" id="flt-ALL" class="hist-flt px-2.5 py-1 rounded-lg text-xs font-semibold bg-accent text-[#140e02]">All</button>
-              <button onclick="setHistoryFilter('IN')" id="flt-IN" class="hist-flt px-2.5 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-amber-100">Incoming</button>
-              <button onclick="setHistoryFilter('OUT')" id="flt-OUT" class="hist-flt px-2.5 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-amber-100">Outgoing</button>
-              <button onclick="setHistoryFilter('REWARD')" id="flt-REWARD" class="hist-flt px-2.5 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-amber-100">Rewards</button>
-            </div>
-            <button onclick="exportHistoryCsv()" class="px-3 py-1.5 rounded-xl bg-surface hover:bg-cardHover border border-border text-xs font-medium text-amber-200 transition-colors">Export CSV</button>
-          </div>
-        </div>
-
-        <form onsubmit="event.preventDefault(); queryLedger();" class="flex flex-col sm:flex-row gap-2.5">
-          <input id="ledgerAddrInput" type="text" placeholder="Enter SHK1 address (leave blank for node wallet)" class="flex-1 px-3.5 py-2.5 rounded-xl bg-surface border border-border focus:border-accent focus:ring-2 focus:ring-amber-500/20 focus:outline-none text-xs font-mono text-amber-50 placeholder-slate-500" />
-          <button type="submit" class="gold-btn px-5 py-2.5 rounded-xl text-xs font-bold">Inspect Ledger</button>
-        </form>
-
-        <div id="ledgerSummary" class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-surface border border-border">
-          <div>
-            <div class="text-[11px] uppercase tracking-wider text-slate-400">Inspected Account</div>
-            <div id="ledgerInspectedAddr" class="font-mono text-xs text-amber-100 mt-0.5">--</div>
-          </div>
-          <div class="text-right">
-            <div class="text-[11px] uppercase tracking-wider text-slate-400">Confirmed Balance</div>
-            <div id="ledgerInspectedBal" class="money-val tabular-nums text-lg font-bold text-emerald-400">--</div>
-          </div>
-        </div>
-
-        <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs">
-            <thead>
-              <tr class="text-slate-400 border-b border-border">
-                <th class="pb-2.5 font-medium">Height</th>
-                <th class="pb-2.5 font-medium">Flow</th>
-                <th class="pb-2.5 font-medium">Type</th>
-                <th class="pb-2.5 font-medium">Amount</th>
-                <th class="pb-2.5 font-medium">Fee</th>
-                <th class="pb-2.5 font-medium">Counterparty</th>
-                <th class="pb-2.5 font-medium text-right">Status</th>
-              </tr>
-            </thead>
-            <tbody id="historyTable" class="divide-y divide-border/60 tabular-nums">
-              <tr><td colspan="7" class="py-8 text-center text-slate-500">Click Inspect Ledger to query history</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 3: WALLET, SEND & WATCHLIST -->
-    <section id="tab-wallet" class="tab-section hidden space-y-5">
-      <div class="grid grid-cols-1 lg:grid-cols-5 gap-5">
-        <div class="lg:col-span-3 shekel-card rounded-2xl p-6 space-y-4">
-          <div class="flex items-center justify-between">
-            <div>
-              <h2 class="text-base font-semibold text-amber-50">Send Shekels (Reverse Fee Auction)</h2>
-              <p class="text-xs text-slate-400 mt-0.5">Signed directly by the active validator or encrypted wallet loaded on this node.</p>
-            </div>
-            <span class="px-2.5 py-1 rounded-full text-[11px] bg-surface border border-border text-accent">Authenticated</span>
-          </div>
-
-          <form onsubmit="event.preventDefault(); submitSendForm('inline');" class="space-y-4">
-            <div>
-              <label class="block text-xs font-medium text-slate-300 mb-1.5">Recipient Address</label>
-              <input id="inlineSendTo" required placeholder="SHK1..." class="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-border focus:border-accent focus:ring-2 focus:ring-amber-500/20 focus:outline-none text-xs font-mono text-amber-50 placeholder-slate-500" />
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="p-3 space-y-2.5 flex-1 flex flex-col justify-between">
+          <!-- Balance & Address Tactical Readout -->
+          <div class="tactical-subpanel p-3 relative">
+            <div class="flex items-start justify-between gap-2">
               <div>
-                <div class="flex items-center justify-between mb-1.5">
-                  <label class="block text-xs font-medium text-slate-300">Amount (SHK)</label>
-                  <div class="flex gap-1">
-                    <button type="button" onclick="setSendPreset('0.50')" class="px-1.5 py-0.5 rounded bg-surface border border-border text-[10px] text-amber-200 hover:border-borderLight">0.5</button>
-                    <button type="button" onclick="setSendPreset('1.00')" class="px-1.5 py-0.5 rounded bg-surface border border-border text-[10px] text-amber-200 hover:border-borderLight">1</button>
-                    <button type="button" onclick="setSendPreset('5.00')" class="px-1.5 py-0.5 rounded bg-surface border border-border text-[10px] text-amber-200 hover:border-borderLight">5</button>
-                    <button type="button" onclick="setSendPreset('10.00')" class="px-1.5 py-0.5 rounded bg-surface border border-border text-[10px] text-amber-200 hover:border-borderLight">10</button>
+                <div class="text-[10px] uppercase tracking-widest text-[var(--text-muted)] font-mono-hud flex items-center gap-2">
+                  <span>AVAILABLE VAULT BALANCE</span>
+                  <button onclick="toggleHideBalance()" class="text-[var(--accent-amber)] hover:underline cursor-pointer text-[10px]" id="btn-hide-bal">[MASK]</button>
+                </div>
+                <div class="mt-1 flex items-baseline gap-2.5">
+                  <span id="wallet-balance-shk" class="text-2xl sm:text-3xl font-extrabold font-mono-hud text-[var(--accent-amber)] tracking-tight drop-shadow-[0_0_12px_rgba(229,181,76,0.28)]">0.00 ₪</span>
+                  <span id="wallet-balance-agr" class="text-xs font-mono-hud text-[var(--text-muted)]">(0 AGR)</span>
+                </div>
+              </div>
+              <div class="text-right font-mono-hud text-[10px] bg-[var(--bg-void)] border border-[var(--border-dim)] px-2 py-1">
+                <div class="text-[8px] text-[var(--text-muted)]">KEYFILE SOURCE</div>
+                <div id="wallet-source" class="text-[var(--text-main)] truncate max-w-[140px]">shekel_wallet.key</div>
+              </div>
+            </div>
+
+            <!-- Micro Telemetry Strip inside Wallet -->
+            <div class="mt-2.5 grid grid-cols-3 gap-1.5 font-mono-hud text-[9px] text-center">
+              <div class="bg-[var(--bg-void)] border border-[var(--border-dim)] py-1 px-1.5">
+                <span class="text-[var(--text-muted)] block text-[8px]">DENOMINATION</span>
+                <span class="text-[var(--text-main)] font-bold">1 SHK = 100 AGR</span>
+              </div>
+              <div class="bg-[var(--bg-void)] border border-[var(--border-dim)] py-1 px-1.5">
+                <span class="text-[var(--text-muted)] block text-[8px]">MAASER · מעשר</span>
+                <span class="text-[var(--accent-coral)] font-bold">10.0% AUTO</span>
+              </div>
+              <div class="bg-[var(--bg-void)] border border-[var(--border-dim)] py-1 px-1.5">
+                <span class="text-[var(--text-muted)] block text-[8px]">QUARANTINE RULE</span>
+                <span class="text-[var(--accent-emerald)] font-bold">≥0.1% FAST</span>
+              </div>
+            </div>
+
+            <!-- 1-Click Copy Address Strip -->
+            <div class="mt-2.5 pt-2 border-t border-[var(--border-dim)] flex items-center justify-between gap-2">
+              <div class="truncate font-mono-hud text-[11px]">
+                <span class="text-[var(--accent-coral)] font-bold mr-1">ADDR:</span>
+                <span id="wallet-addr-display" class="text-[var(--text-main)] select-all">—</span>
+              </div>
+              <button onclick="copyMyAddress()" class="tactical-btn shrink-0 px-2 py-1 text-[10px] font-mono-hud font-bold text-[var(--accent-amber)] cursor-pointer">
+                [COPY ADDR]
+              </button>
+            </div>
+
+            <!-- 3 Tactical Quick Actions -->
+            <div class="mt-2.5 grid grid-cols-3 gap-2 font-mono-hud text-[10px]">
+              <button onclick="focusSendForm()" class="tactical-cta py-1.5 px-2 text-[#0c0908] font-extrabold uppercase cursor-pointer">
+                SEND ₪
+              </button>
+              <button onclick="claimSubsidy()" class="tactical-btn py-1.5 px-2 !border-[var(--accent-coral)]/50 text-[var(--accent-coral)] font-bold uppercase cursor-pointer" title="Claim 0.05 SHK Tzedakah (0-balance accounts)">
+                TZEDAKAH +0.05
+              </button>
+              <button onclick="consolidateDust()" class="tactical-btn py-1.5 px-2 text-[var(--text-main)] font-bold uppercase cursor-pointer" title="Consolidate 1..3 AGR UTXO dust free of charge">
+                SWEEP DUST
+              </button>
+            </div>
+          </div>
+
+          <!-- Transfer & Fee Auction Form (POST /api/send) -->
+          <form id="send-tx-form" onsubmit="submitTransfer(event)" class="tactical-subpanel p-3 space-y-2">
+            <div class="flex items-center justify-between border-b border-[var(--border-dim)] pb-1.5">
+              <span class="text-[10px] font-bold uppercase tracking-wider font-mono-hud text-[var(--accent-coral)]">
+                DISPATCH TRANSFER &amp; REVERSE FEE AUCTION
+              </span>
+              <button type="button" onclick="openContactsModal()" class="text-[10px] font-mono-hud text-[var(--accent-amber)] hover:underline cursor-pointer">
+                + ADDRESS BOOK
+              </button>
+            </div>
+
+            <!-- Recipient + Contact Quick Chips -->
+            <div>
+              <div class="flex flex-wrap items-center gap-1 mb-1.5" id="quick-contact-chips"></div>
+              <input id="tx-to" type="text" required placeholder="Recipient: SHK1... or select contact chip above" class="tactical-input w-full px-2.5 py-1.5 text-xs font-mono-hud text-[var(--text-main)]" />
+            </div>
+
+            <!-- Amount Input + Custom Tactile Stepper + Presets -->
+            <div class="grid grid-cols-12 gap-2 items-center">
+              <div class="col-span-5">
+                <div class="tactical-input flex items-center justify-between px-2 py-1">
+                  <input id="tx-shk" type="number" step="0.01" min="0.01" value="25.00" oninput="recalculateSafeFee(true)" required class="w-full bg-transparent text-xs font-bold font-mono-hud text-[var(--accent-amber)] focus:outline-none" />
+                  <span class="text-[10px] font-mono-hud text-[var(--text-muted)] mr-1">₪</span>
+                  <div class="flex flex-col border-l border-[var(--border-dim)] pl-1 leading-none">
+                    <button type="button" onclick="stepNumericInput('tx-shk', 1, true)" class="text-[8px] text-[var(--text-muted)] hover:text-[var(--accent-amber)] cursor-pointer">▲</button>
+                    <button type="button" onclick="stepNumericInput('tx-shk', -1, true)" class="text-[8px] text-[var(--text-muted)] hover:text-[var(--accent-amber)] cursor-pointer">▼</button>
                   </div>
                 </div>
-                <input id="inlineSendShk" required placeholder="1.50" class="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-border focus:border-accent focus:ring-2 focus:ring-amber-500/20 focus:outline-none text-sm tabular-nums text-amber-50 placeholder-slate-500" />
               </div>
-              <div>
-                <label class="block text-xs font-medium text-slate-300 mb-1.5">Initial Fee Bid (AGR)</label>
-                <input id="inlineSendInitFee" type="number" min="2" value="20" class="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-border focus:border-accent focus:ring-2 focus:ring-amber-500/20 focus:outline-none text-sm tabular-nums text-amber-50" />
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label class="block text-xs font-medium text-slate-300 mb-1.5">Minimum Fee Floor (AGR)</label>
-                <input id="inlineSendMinFee" type="number" min="1" value="5" class="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-border focus:border-accent focus:ring-2 focus:ring-amber-500/20 focus:outline-none text-sm tabular-nums text-amber-50" />
-              </div>
-              <div>
-                <label class="block text-xs font-medium text-slate-300 mb-1.5">Chutzpah Ceiling (AGR)</label>
-                <input id="inlineSendChutzpah" type="number" min="2" value="30" class="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-border focus:border-accent focus:ring-2 focus:ring-amber-500/20 focus:outline-none text-sm tabular-nums text-amber-50" />
+              <div class="col-span-7 grid grid-cols-4 gap-1 font-mono-hud text-[10px]">
+                <button type="button" onclick="setPresetAmount('1.00')" class="tactical-btn py-1.5 text-[var(--text-main)] cursor-pointer">1 ₪</button>
+                <button type="button" onclick="setPresetAmount('5.00')" class="tactical-btn py-1.5 text-[var(--text-main)] cursor-pointer">5 ₪</button>
+                <button type="button" onclick="setPresetAmount('25.00')" class="tactical-btn py-1.5 text-[var(--text-main)] cursor-pointer">25 ₪</button>
+                <button type="button" onclick="setPresetAmount('100.00')" class="tactical-btn py-1.5 text-[var(--accent-amber)] font-bold cursor-pointer">100 ₪</button>
               </div>
             </div>
 
-            <button type="submit" class="gold-btn w-full py-2.5 rounded-xl text-xs font-bold">Sign &amp; Broadcast Transaction</button>
+            <!-- Fee Auction Scale: min_fee — initial_fee — chutzpah (Custom Dark Steppers, No White Arrows) -->
+            <div class="recessed-well p-2 space-y-1.5">
+              <div class="flex items-center justify-between text-[10px] font-mono-hud">
+                <span class="text-[var(--text-muted)]">FEE AUCTION BID (AGR):</span>
+                <span id="quarantine-safety-badge" class="text-[var(--accent-emerald)] font-bold">✓ NO QUARANTINE (≥0.1%)</span>
+              </div>
+
+              <div class="grid grid-cols-3 gap-1.5 font-mono-hud text-[10px]">
+                <div class="bg-[#120b09] border border-[#2d1e17] px-2 py-1 flex items-center justify-between shadow-[inset_0_1px_4px_rgba(0,0,0,0.7)]">
+                  <div class="min-w-0">
+                    <div class="text-[8px] text-[var(--text-muted)]">MIN_FEE</div>
+                    <input id="tx-min-fee" type="number" min="1" value="5" oninput="syncFeeVisuals()" class="w-full bg-transparent text-[var(--text-main)] font-bold focus:outline-none" />
+                  </div>
+                  <div class="flex flex-col border-l border-[#291b14] pl-1 leading-none shrink-0">
+                    <button type="button" onclick="stepNumericInput('tx-min-fee', 1, false)" class="text-[7px] text-[var(--text-muted)] hover:text-[var(--accent-amber)] cursor-pointer">▲</button>
+                    <button type="button" onclick="stepNumericInput('tx-min-fee', -1, false)" class="text-[7px] text-[var(--text-muted)] hover:text-[var(--accent-amber)] cursor-pointer">▼</button>
+                  </div>
+                </div>
+
+                <div class="bg-[#160e0b] border border-[var(--accent-amber)]/50 px-2 py-1 flex items-center justify-between shadow-[inset_0_1px_4px_rgba(0,0,0,0.7),0_0_8px_rgba(229,181,76,0.08)]">
+                  <div class="min-w-0">
+                    <div class="text-[8px] text-[var(--accent-amber)]">INITIAL_FEE</div>
+                    <input id="tx-initial-fee" type="number" min="2" value="20" oninput="syncFeeVisuals()" class="w-full bg-transparent text-[var(--accent-amber)] font-bold focus:outline-none" />
+                  </div>
+                  <div class="flex flex-col border-l border-[#36241b] pl-1 leading-none shrink-0">
+                    <button type="button" onclick="stepNumericInput('tx-initial-fee', 1, false)" class="text-[7px] text-[var(--accent-amber)]/75 hover:text-[var(--accent-amber)] cursor-pointer">▲</button>
+                    <button type="button" onclick="stepNumericInput('tx-initial-fee', -1, false)" class="text-[7px] text-[var(--accent-amber)]/75 hover:text-[var(--accent-amber)] cursor-pointer">▼</button>
+                  </div>
+                </div>
+
+                <div class="bg-[#120b09] border border-[#2d1e17] px-2 py-1 flex items-center justify-between shadow-[inset_0_1px_4px_rgba(0,0,0,0.7)]">
+                  <div class="min-w-0">
+                    <div class="text-[8px] text-[var(--accent-coral)]">CHUTZPAH · חוצפה</div>
+                    <input id="tx-chutzpah" type="number" min="2" value="30" oninput="syncFeeVisuals()" class="w-full bg-transparent text-[var(--accent-coral)] font-bold focus:outline-none" />
+                  </div>
+                  <div class="flex flex-col border-l border-[#291b14] pl-1 leading-none shrink-0">
+                    <button type="button" onclick="stepNumericInput('tx-chutzpah', 1, false)" class="text-[7px] text-[var(--text-muted)] hover:text-[var(--accent-coral)] cursor-pointer">▲</button>
+                    <button type="button" onclick="stepNumericInput('tx-chutzpah', -1, false)" class="text-[7px] text-[var(--text-muted)] hover:text-[var(--accent-coral)] cursor-pointer">▼</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Visual Fee Marker Track -->
+              <div class="relative h-2 bg-[#060403] border border-[#261812] overflow-hidden shadow-[inset_0_1px_3px_rgba(0,0,0,0.9)]">
+                <div id="fee-bar-range" class="absolute top-0 bottom-0 bg-gradient-to-r from-[#7a6053] via-[var(--accent-amber)] to-[var(--accent-coral)] opacity-85" style="left: 10%; width: 65%;"></div>
+                <div id="fee-bar-marker" class="absolute top-0 bottom-0 w-1 bg-[var(--accent-amber)] shadow-[0_0_6px_var(--accent-amber)]" style="left: 48%;"></div>
+              </div>
+            </div>
+
+            <button type="submit" id="btn-submit-tx" class="tactical-cta w-full py-2 text-[#0c0908] font-mono-hud font-extrabold text-xs uppercase tracking-wider cursor-pointer">
+              SIGN &amp; BROADCAST TRANSACTION ₪
+            </button>
           </form>
         </div>
+      </section>
 
-        <div class="lg:col-span-2 space-y-5">
-          <div class="shekel-card rounded-2xl p-5 space-y-3">
-            <h3 class="text-sm font-semibold text-amber-50">Loaded Signing Key</h3>
-            <div class="text-xs text-slate-400">Source: <span id="walletSrcDetail" class="text-amber-100 font-mono">--</span></div>
-            <div class="p-3 rounded-xl bg-surface border border-border font-mono text-xs text-amber-100 break-all" id="walletAddrDetail">--</div>
-            <button onclick="copyText(state.status?.validator_addr || '', 'Wallet address copied')" class="w-full py-2 rounded-xl bg-surface hover:bg-cardHover border border-border text-xs font-medium text-amber-100 transition-colors">Copy Wallet Address</button>
+      <!-- MODULE 02: 3D PARTICLE RADAR & CONSTELLATION ENGINE (7 cols) -->
+      <section class="hud-module lg:col-span-7 flex flex-col overflow-hidden">
+        <span class="crosshair-tl">+</span><span class="crosshair-tr">+</span><span class="crosshair-bl">+</span><span class="crosshair-br">+</span>
+
+        <div class="module-header px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="module-badge-coral px-1.5 py-0.5 text-[10px]">02</span>
+            <h2 class="text-xs font-bold tracking-wider uppercase font-mono-hud">CONSTELLATION RADAR · שידוך // MESH TOPOLOGY</h2>
+            <span class="hidden sm:inline text-[9px] font-mono-hud text-[var(--text-muted)]">3D ORBITAL SECTOR</span>
           </div>
+          <div class="flex items-center gap-2 font-mono-hud text-[10px]">
+            <button onclick="openSeedsModal()" class="tactical-btn px-2 py-0.5 text-[var(--accent-amber)] font-bold cursor-pointer">
+              INVITE / SEEDS
+            </button>
+            <button onclick="triggerRadarWave('MANUAL PING')" class="tactical-btn px-2 py-0.5 text-[var(--accent-coral)] font-bold cursor-pointer">
+              + PING WAVE
+            </button>
+            <span id="radar-quorum-pill" class="px-1.5 py-0.5 bg-[#122019] border border-[var(--accent-emerald)]/40 text-[var(--accent-emerald)] font-bold">QUORUM</span>
+          </div>
+        </div>
 
-          <div class="shekel-card rounded-2xl p-5 space-y-3">
-            <h3 class="text-sm font-semibold text-amber-50">Protocol Maintenance</h3>
-            <p class="text-xs text-slate-400">Zero-balance accounts may claim a 5 AGR micro-grant (3-block quarantine). Multiple 1-3 AGR UTXOs may be merged fee-free.</p>
-            <div class="grid grid-cols-2 gap-2.5">
-              <button onclick="claimSubsidy()" class="py-2 rounded-xl bg-surface hover:bg-cardHover border border-border text-xs font-medium text-emerald-300 transition-colors">Claim 5 AGR</button>
-              <button onclick="consolidateDust()" class="py-2 rounded-xl bg-surface hover:bg-cardHover border border-border text-xs font-medium text-amber-300 transition-colors">Merge Dust</button>
+        <div class="grid grid-cols-1 md:grid-cols-12 flex-1 min-h-[395px]">
+          <!-- Left Telemetry Column: Vault Directory Tree + Active Peers (4 cols) -->
+          <div class="md:col-span-4 border-b md:border-b-0 md:border-r border-[#261812] p-3 flex flex-col justify-between bg-gradient-to-b from-[#100a08] to-[#0a0605]">
+            <div class="space-y-2.5">
+              <!-- Live Node Directory Tree -->
+              <div class="recessed-well p-2 font-mono-hud text-[10px]">
+                <div class="flex items-center justify-between text-[9px] text-[var(--accent-coral)] font-bold border-b border-[#241711] pb-1 mb-1">
+                  <span>./shekeldata/</span>
+                  <span>v2.2.0</span>
+                </div>
+                <div class="space-y-0.5 text-[9.5px]">
+                  <div class="flex justify-between text-[var(--accent-amber)]"><span>├── blocks.log</span><span id="tree-blocks">0 BLK</span></div>
+                  <div class="flex justify-between text-[var(--text-main)]"><span>├── state_snapshot.bin</span><span id="tree-utxos">0 UTXO</span></div>
+                  <div class="flex justify-between text-[var(--accent-emerald)]"><span>├── votes.log (מניין)</span><span id="tree-minyan">1/2</span></div>
+                  <div class="flex justify-between text-[var(--text-muted)]"><span>└── peers.cache</span><span id="tele-seeds">0 SEEDS</span></div>
+                </div>
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between text-[10px] font-mono-hud text-[var(--text-muted)] border-b border-[#241711] pb-1 mb-1.5">
+                  <span>ACTIVE PEERS[]</span>
+                  <span id="radar-peer-count" class="text-[var(--accent-amber)] font-bold">0 ONLINE</span>
+                </div>
+                <div id="peers-telemetry-list" class="space-y-1.5 font-mono-hud text-[10px]"></div>
+              </div>
+            </div>
+
+            <!-- STUN / CGNAT Relay & Storage Matrix -->
+            <div class="mt-2.5 pt-2 border-t border-[#241711] space-y-1 font-mono-hud text-[9.5px]">
+              <div class="flex justify-between bg-[#080504] px-2 py-1 border border-[#241711] gap-2">
+                <span class="text-[var(--text-muted)] shrink-0">STUN/NAT:</span>
+                <span id="tele-stun" class="text-[var(--text-main)] truncate">—</span>
+              </div>
+              <div class="flex justify-between bg-[#080504] px-2 py-1 border border-[#241711] gap-2">
+                <span class="text-[var(--text-muted)] shrink-0">CGNAT RELAY:</span>
+                <span id="tele-relay" class="text-[var(--accent-emerald)] font-bold truncate">DIRECT</span>
+              </div>
+              <div class="flex justify-between bg-[#080504] px-2 py-1 border border-[#241711] gap-2">
+                <span class="text-[var(--text-muted)] shrink-0">STORAGE:</span>
+                <span id="tele-storage" class="text-[var(--text-main)] truncate">append_log+snapshot</span>
+              </div>
             </div>
           </div>
 
-          <div class="shekel-card rounded-2xl p-5 space-y-3">
-            <h3 class="text-sm font-semibold text-amber-50">Peer Invite URI</h3>
-            <div id="inviteCodeBox" class="p-3 rounded-xl bg-surface border border-border font-mono text-[11px] text-emerald-300 break-all">--</div>
-            <button onclick="copyText(state.status?.invite_code || '', 'Invite code copied')" class="w-full py-2 rounded-xl bg-surface hover:bg-cardHover border border-border text-xs font-medium text-amber-100 transition-colors">Copy Invite Code</button>
+          <!-- Right 60FPS 3D Particle Radar Canvas (8 cols) -->
+          <div id="radar-container" class="md:col-span-8 relative recessed-well min-h-[320px] overflow-hidden cursor-grab active:cursor-grabbing">
+            <canvas id="radar-canvas" class="block w-full h-full"></canvas>
+
+            <!-- Top-Left Radar HUD Overlay -->
+            <div class="absolute top-2.5 left-3 pointer-events-none font-mono-hud text-[10px] space-y-0.5 bg-[#0a0605]/85 px-2 py-1 border border-[#2b1c15] shadow-[0_4px_12px_rgba(0,0,0,0.75)]">
+              <div class="text-[var(--accent-amber)] font-bold tracking-wider">SECTOR 18 // CHAI (חי) CONSENSUS FIELD</div>
+              <div id="radar-tip-hash" class="text-[var(--text-muted)]">TIP: — • DRAG TO ORBIT 3D</div>
+            </div>
+
+            <!-- Top-Right Azimuth Bearing Indicator -->
+            <div class="absolute top-2.5 right-3 pointer-events-none font-mono-hud text-[9px] text-[var(--accent-coral)] bg-[#0a0605]/85 px-2 py-1 border border-[#2b1c15] shadow-[0_4px_12px_rgba(0,0,0,0.75)]">
+              <span id="radar-azimuth">AZM: 020° // ELV: +13°</span>
+            </div>
+
+            <!-- Bottom-Left Live Signal Legend -->
+            <div class="absolute bottom-2.5 left-3 pointer-events-none flex items-center gap-2 font-mono-hud text-[9px] bg-[#0a0605]/85 px-2 py-1 border border-[#2b1c15]">
+              <span class="inline-flex items-center gap-1 text-[var(--accent-amber)]"><span class="w-1.5 h-1.5 bg-[var(--accent-amber)]"></span>PEERS</span>
+              <span class="inline-flex items-center gap-1 text-[var(--accent-emerald)]"><span class="w-1.5 h-1.5 bg-[var(--accent-emerald)]"></span>BLOCKS</span>
+              <span class="inline-flex items-center gap-1 text-[var(--accent-coral)]"><span class="w-1.5 h-1.5 bg-[var(--accent-coral)]"></span>RELAY</span>
+            </div>
+
+            <!-- Bottom-Right Radar Telemetry Chips -->
+            <div class="absolute bottom-2.5 right-3 pointer-events-none flex items-center gap-1.5 font-mono-hud text-[10px]">
+              <span class="px-2 py-0.5 bg-[#0e0907]/90 border border-[#2b1c15] text-[var(--text-muted)]">
+                FINALIZED: <strong id="radar-finalized" class="text-[var(--accent-emerald)]">1/0</strong>
+              </span>
+              <span class="px-2 py-0.5 bg-[#0e0907]/90 border border-[#2b1c15] text-[var(--text-muted)]">
+                DIFF: <strong id="radar-diff" class="text-[var(--accent-amber)]">6 bits</strong>
+              </span>
+            </div>
           </div>
         </div>
-      </div>
+      </section>
+    </div>
 
-      <!-- Watchlist & Contacts -->
-      <div class="shekel-card rounded-2xl p-5 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 class="text-sm font-semibold text-amber-50">Address Watchlist &amp; Contacts</h2>
-            <p class="text-xs text-slate-400">Save frequently used SHK1 addresses locally for instant balance checks and transfers.</p>
+    <!-- MIDDLE ROW: MODULE 03 (PROTOCOL PIPELINE GRAPH) [7 cols] + MODULE 04 (RADIAL GAUGE & NODE VITALS) [5 cols] -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+
+      <!-- MODULE 03: LIVE PROTOCOL NODE PIPELINE GRAPH (7 cols) -->
+      <section class="hud-module lg:col-span-7 flex flex-col justify-between">
+        <span class="crosshair-tl">+</span><span class="crosshair-tr">+</span><span class="crosshair-bl">+</span><span class="crosshair-br">+</span>
+
+        <div class="module-header px-3 py-2 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="module-badge px-1.5 py-0.5 text-[10px]">03</span>
+            <h2 class="text-xs font-bold tracking-wider uppercase font-mono-hud">PROTOCOL PIPELINE · גימטריה // CONSENSUS FLOW</h2>
           </div>
-          <button onclick="refreshWatchlistBalances()" class="px-3 py-1.5 rounded-xl bg-surface hover:bg-cardHover border border-border text-xs font-medium text-amber-200 transition-colors">Refresh Balances</button>
+          <div class="flex items-center gap-2 font-mono-hud text-[10px]">
+            <span id="pipe-mempool-stat" class="px-1.5 py-0.5 bg-[var(--bg-void)] border border-[var(--border-dim)] text-[var(--accent-amber)]">MEMPOOL: 0</span>
+            <span id="pipe-quarantine-stat" class="px-1.5 py-0.5 bg-[var(--bg-void)] border border-[var(--border-dim)] text-[var(--text-muted)]">QUARANTINE: 0</span>
+          </div>
         </div>
 
-        <form onsubmit="event.preventDefault(); addWatchlistEntry();" class="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
-          <input id="watchLabelInput" required placeholder="Label (e.g. Treasury)" class="px-3 py-2 rounded-xl bg-surface border border-border focus:border-accent focus:outline-none text-xs text-amber-50 placeholder-slate-500" />
-          <input id="watchAddrInput" required placeholder="SHK1..." class="sm:col-span-2 px-3 py-2 rounded-xl bg-surface border border-border focus:border-accent focus:outline-none text-xs font-mono text-amber-50 placeholder-slate-500" />
-          <button type="submit" class="gold-btn px-4 py-2 rounded-xl text-xs font-bold">Add to Watchlist</button>
-        </form>
+        <div class="p-3 flex-1 flex flex-col justify-between space-y-2.5">
+          <!-- Interactive SVG Flow Graph -->
+          <div class="relative bg-[var(--bg-void)] border border-[var(--border-dim)] p-2.5 overflow-x-auto">
+            <svg class="w-full min-w-[620px] h-[116px]" viewBox="0 0 720 116">
+              <!-- Connecting Animated Lines -->
+              <line x1="106" y1="58" x2="132" y2="58" stroke="#523728" stroke-width="2" />
+              <line x1="106" y1="58" x2="132" y2="58" stroke="#e5b54c" stroke-width="2" class="pipeline-flow" />
 
-        <div id="watchlistGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
-          <div class="py-4 text-slate-500">No saved addresses yet.</div>
-        </div>
-      </div>
-    </section>
+              <line x1="236" y1="58" x2="262" y2="58" stroke="#523728" stroke-width="2" />
+              <line x1="236" y1="58" x2="262" y2="58" stroke="#e88772" stroke-width="2" class="pipeline-flow" />
 
-    <!-- TAB 4: NETWORK & NODE -->
-    <section id="tab-network" class="tab-section hidden space-y-5">
-      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <div class="lg:col-span-2 shekel-card rounded-2xl p-5">
-          <div class="flex items-center justify-between mb-4">
-            <h2 class="text-sm font-semibold text-amber-50">Connected Peers (Shidduch ROI)</h2>
-            <span id="relayStatusPill" class="px-2.5 py-0.5 rounded-full text-[11px] bg-surface border border-border text-slate-400">Relay: Inactive</span>
+              <line x1="366" y1="58" x2="392" y2="58" stroke="#523728" stroke-width="2" />
+              <line x1="366" y1="58" x2="392" y2="58" stroke="#e5b54c" stroke-width="2" class="pipeline-flow" />
+
+              <line x1="496" y1="58" x2="522" y2="58" stroke="#523728" stroke-width="2" />
+              <line x1="496" y1="58" x2="522" y2="58" stroke="#34d399" stroke-width="2" class="pipeline-flow" />
+
+              <line x1="612" y1="58" x2="634" y2="58" stroke="#523728" stroke-width="2" />
+              <line x1="612" y1="58" x2="634" y2="58" stroke="#e88772" stroke-width="2" class="pipeline-flow" />
+
+              <!-- Stage 1: WALLET -->
+              <g onclick="inspectPipelineStage(0)" class="cursor-pointer">
+                <rect id="pipe-box-0" x="4" y="18" width="102" height="80" fill="#18110e" stroke="#e5b54c" stroke-width="1.5" />
+                <text x="12" y="35" fill="#e5b54c" font-family="JetBrains Mono" font-size="9" font-weight="700">01. WALLET</text>
+                <text x="12" y="52" fill="#f4e2d4" font-family="JetBrains Mono" font-size="10" font-weight="700">UTXO SIGN</text>
+                <text id="pipe-val-0" x="12" y="70" fill="#967a6c" font-family="JetBrains Mono" font-size="9">0 UTXOs</text>
+                <text x="12" y="87" fill="#34d399" font-family="JetBrains Mono" font-size="8">● ARMED</text>
+              </g>
+
+              <!-- Stage 2: FEE AUCTION -->
+              <g onclick="inspectPipelineStage(1)" class="cursor-pointer">
+                <rect id="pipe-box-1" x="132" y="18" width="104" height="80" fill="#18110e" stroke="#e88772" stroke-width="1.5" />
+                <text x="140" y="35" fill="#e88772" font-family="JetBrains Mono" font-size="9" font-weight="700">02. AUCTION</text>
+                <text x="140" y="52" fill="#f4e2d4" font-family="JetBrains Mono" font-size="10" font-weight="700">UNDERCUT</text>
+                <text id="pipe-val-1" x="140" y="70" fill="#e5b54c" font-family="JetBrains Mono" font-size="9">bid: 20 AGR</text>
+                <text x="140" y="87" fill="#967a6c" font-family="JetBrains Mono" font-size="8">counter-offer</text>
+              </g>
+
+              <!-- Stage 3: MEMPOOL / QUARANTINE -->
+              <g onclick="inspectPipelineStage(2)" class="cursor-pointer">
+                <rect id="pipe-box-2" x="262" y="18" width="104" height="80" fill="#18110e" stroke="#5e4030" stroke-width="1.5" />
+                <text x="270" y="35" fill="#e5b54c" font-family="JetBrains Mono" font-size="9" font-weight="700">03. POOL/QRT</text>
+                <text x="270" y="52" fill="#f4e2d4" font-family="JetBrains Mono" font-size="10" font-weight="700">MEMPOOL</text>
+                <text id="pipe-val-2" x="270" y="70" fill="#f4e2d4" font-family="JetBrains Mono" font-size="9">0 tx / 0 qrt</text>
+                <text x="270" y="87" fill="#34d399" font-family="JetBrains Mono" font-size="8">FAST LANE</text>
+              </g>
+
+              <!-- Stage 4: GEMATRIA MOD 18 CHAI -->
+              <g onclick="inspectPipelineStage(3)" class="cursor-pointer">
+                <rect id="pipe-box-3" x="392" y="18" width="104" height="80" fill="#18110e" stroke="#e5b54c" stroke-width="1.5" />
+                <text x="400" y="35" fill="#e5b54c" font-family="JetBrains Mono" font-size="9" font-weight="700">04. GEMATRIA</text>
+                <text x="400" y="52" fill="#f4e2d4" font-family="JetBrains Mono" font-size="10" font-weight="700">MOD 18 (חי)</text>
+                <text id="pipe-val-3" x="400" y="70" fill="#34d399" font-family="JetBrains Mono" font-size="9">DIV 18 == 0</text>
+                <text x="400" y="87" fill="#967a6c" font-family="JetBrains Mono" font-size="8">CHAI PROOF</text>
+              </g>
+
+              <!-- Stage 5: MINYAN BFT -->
+              <g onclick="inspectPipelineStage(4)" class="cursor-pointer">
+                <rect id="pipe-box-4" x="522" y="18" width="90" height="80" fill="#18110e" stroke="#34d399" stroke-width="1.5" />
+                <text x="529" y="35" fill="#34d399" font-family="JetBrains Mono" font-size="9" font-weight="700">05. MINYAN</text>
+                <text x="529" y="52" fill="#f4e2d4" font-family="JetBrains Mono" font-size="10" font-weight="700">BFT VOTE</text>
+                <text id="pipe-val-4" x="529" y="70" fill="#34d399" font-family="JetBrains Mono" font-size="9">1 / 2 QUORUM</text>
+                <text x="529" y="87" fill="#967a6c" font-family="JetBrains Mono" font-size="8">FINALITY</text>
+              </g>
+
+              <!-- Stage 6: MAASER 10% -->
+              <g onclick="inspectPipelineStage(5)" class="cursor-pointer">
+                <rect id="pipe-box-5" x="634" y="18" width="82" height="80" fill="#18110e" stroke="#e88772" stroke-width="1.5" />
+                <text x="641" y="35" fill="#e88772" font-family="JetBrains Mono" font-size="9" font-weight="700">06. MAASER</text>
+                <text x="641" y="52" fill="#f4e2d4" font-family="JetBrains Mono" font-size="10" font-weight="700">TITHE 10%</text>
+                <text x="641" y="70" fill="#e88772" font-family="JetBrains Mono" font-size="9">TZEDAKAH</text>
+                <text x="641" y="87" fill="#967a6c" font-family="JetBrains Mono" font-size="8">AUTO-POOL</text>
+              </g>
+            </svg>
           </div>
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs">
-              <thead>
-                <tr class="text-slate-400 border-b border-border">
-                  <th class="pb-2.5 font-medium">Endpoint</th>
-                  <th class="pb-2.5 font-medium">Peer Address</th>
-                  <th class="pb-2.5 font-medium">Port</th>
-                  <th class="pb-2.5 font-medium">RTT (ms)</th>
-                  <th class="pb-2.5 font-medium text-right">ROI Score</th>
+
+          <!-- Stage Description Readout & Live Mempool Preview -->
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-2 font-mono-hud text-[10px]">
+            <div class="md:col-span-7 tactical-subpanel px-2.5 py-2 flex flex-col justify-center">
+              <div class="text-[8.5px] uppercase tracking-wider text-[var(--accent-amber)] font-bold mb-0.5">STAGE TELEMETRY INSPECTOR (CLICK NODE ABOVE)</div>
+              <div id="pipeline-stage-desc" class="text-[var(--text-main)] leading-snug">
+                02. REVERSE FEE AUCTION: Validators compete by signing CounterOffers below initial_fee down toward min_fee; un-discounted blocks are rejected.
+              </div>
+            </div>
+            <div class="md:col-span-5 tactical-subpanel px-2.5 py-2 flex flex-col justify-center">
+              <div class="text-[8.5px] uppercase tracking-wider text-[var(--accent-coral)] font-bold mb-0.5">TOP MEMPOOL QUEUE</div>
+              <div id="mempool-preview-item" class="text-[var(--text-main)] truncate">
+                IDLE • Mempool queue empty
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MODULE 04: RADIAL TICK GAUGE & SUBSYSTEM TELEMETRY (5 cols) -->
+      <section class="hud-module lg:col-span-5 flex flex-col justify-between">
+        <span class="crosshair-tl">+</span><span class="crosshair-tr">+</span><span class="crosshair-bl">+</span><span class="crosshair-br">+</span>
+
+        <div class="module-header px-3 py-2 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="module-badge px-1.5 py-0.5 text-[10px]">04</span>
+            <h2 class="text-xs font-bold tracking-wider uppercase font-mono-hud">MINYAN · מניין &amp; ENGINE // SUBSYSTEMS</h2>
+          </div>
+          <span class="px-1.5 py-0.5 bg-[#1b2922] border border-[var(--accent-emerald)]/50 text-[var(--accent-emerald)] text-[10px] font-mono-hud font-bold">SYNCED</span>
+        </div>
+
+        <div class="p-3 grid grid-cols-12 gap-3 items-center flex-1">
+          <!-- Left: Segmented Radial Tick Gauge with Orbital Labels (6 cols) -->
+          <div class="col-span-6 flex flex-col items-center justify-center relative bg-[var(--bg-void)] border border-[var(--border-dim)] py-3">
+            <span class="absolute top-1.5 left-2 text-[8px] font-mono-hud text-[var(--text-muted)]">QUORUM</span>
+            <span class="absolute top-1.5 right-2 text-[8px] font-mono-hud text-[var(--accent-amber)]">CHAI-18</span>
+            <span class="absolute bottom-1.5 left-2 text-[8px] font-mono-hud text-[var(--accent-coral)]">MAASER</span>
+            <span class="absolute bottom-1.5 right-2 text-[8px] font-mono-hud text-[var(--accent-emerald)]">BFT-OK</span>
+            <svg id="radial-tick-gauge" class="w-[158px] h-[158px]" viewBox="0 0 160 160">
+              <!-- Ticks injected via JS -->
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center">
+              <span class="text-[8px] font-mono-hud uppercase tracking-widest text-[var(--text-muted)]">BFT FINALITY</span>
+              <span id="gauge-pct-value" class="text-2xl font-extrabold font-mono-hud text-[var(--accent-amber)] leading-tight">100.0%</span>
+              <span id="gauge-sub-value" class="text-[9px] font-mono-hud text-[var(--accent-emerald)]">1 / 1 BLK</span>
+            </div>
+          </div>
+
+          <!-- Right: Node Hardware & Subsystem Load Bars (6 cols) -->
+          <div class="col-span-6 space-y-2 font-mono-hud text-[10px]">
+            <div class="tactical-subpanel p-2">
+              <div class="flex justify-between text-[9px] text-[var(--text-muted)]">
+                <span>HASHRATE (JEW++)</span>
+                <span class="text-[var(--accent-amber)]">MINED: <strong id="vit-mined">0</strong></span>
+              </div>
+              <div id="vit-hashrate" class="text-sm font-extrabold text-[var(--text-main)] mt-0.5">0 H/s</div>
+              <div class="grid grid-cols-10 gap-0.5 mt-1.5 h-1">
+                <span class="bg-[var(--accent-amber)]"></span>
+                <span class="bg-[var(--accent-amber)]"></span>
+                <span class="bg-[var(--accent-amber)]"></span>
+                <span class="bg-[var(--accent-amber)]"></span>
+                <span class="bg-[var(--accent-amber)]"></span>
+                <span class="bg-[var(--accent-amber)]"></span>
+                <span class="bg-[var(--accent-amber)]"></span>
+                <span class="bg-[var(--border-dim)]"></span>
+                <span class="bg-[var(--border-dim)]"></span>
+                <span class="bg-[var(--border-dim)]"></span>
+              </div>
+            </div>
+
+            <!-- Subsystem Load Matrix -->
+            <div class="tactical-subpanel p-2 space-y-1.5">
+              <div class="text-[8.5px] text-[var(--text-muted)] uppercase tracking-wider">DAEMON SUBSYSTEM METRICS</div>
+              <div>
+                <div class="flex justify-between text-[9px]">
+                  <span class="text-[var(--text-main)]">cpu_load</span>
+                  <span id="vit-cpu-text" class="text-[var(--accent-coral)] font-bold">0.0%</span>
+                </div>
+                <div class="w-full h-1 bg-[var(--bg-void)] mt-0.5">
+                  <div id="vit-cpu-bar" class="h-full bg-[var(--accent-coral)] transition-all duration-500" style="width: 5%"></div>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between text-[9px]">
+                  <span class="text-[var(--text-main)]">minyan_quorum</span>
+                  <span id="vit-quorum-text" class="text-[var(--accent-emerald)] font-bold">50%</span>
+                </div>
+                <div class="w-full h-1 bg-[var(--bg-void)] mt-0.5">
+                  <div id="vit-quorum-bar" class="h-full bg-[var(--accent-emerald)] transition-all duration-500" style="width: 50%"></div>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between text-[9px]">
+                  <span class="text-[var(--text-main)]">seed_targets</span>
+                  <span id="vit-seeds-text" class="text-[var(--accent-amber)] font-bold">0</span>
+                </div>
+                <div class="w-full h-1 bg-[var(--bg-void)] mt-0.5">
+                  <div id="vit-seeds-bar" class="h-full bg-[var(--accent-amber)] transition-all duration-500" style="width: 15%"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="tactical-subpanel px-2 py-1.5 flex items-center justify-between">
+              <div>
+                <div class="text-[8px] text-[var(--text-muted)]">UPTIME</div>
+                <div id="vit-uptime" class="text-[11px] font-bold text-[var(--text-main)]">00h 00m 00s</div>
+              </div>
+              <div class="text-right">
+                <div class="text-[8px] text-[var(--text-muted)]">SHABBAT · שבת</div>
+                <div id="vit-shabbat" class="text-[11px] font-bold text-[var(--accent-emerald)]">FAST</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- BOTTOM ROW: MODULE 05 (BALANCE & BLOCKS COMBO CHART) [4 cols] + MODULE 06 (LEDGER HISTORY & ADDRESS EXPLORER) [8 cols] -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+
+      <!-- MODULE 05: BLOCK ACTIVITY & BALANCE DYNAMICS (4 cols) -->
+      <section class="hud-module lg:col-span-4 flex flex-col justify-between">
+        <span class="crosshair-tl">+</span><span class="crosshair-tr">+</span><span class="crosshair-bl">+</span><span class="crosshair-br">+</span>
+
+        <div class="module-header px-3 py-2 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="module-badge-coral px-1.5 py-0.5 text-[10px]">05</span>
+            <h2 class="text-xs font-bold tracking-wider uppercase font-mono-hud">BLOCK TELEMETRY // CHAIN VELOCITY</h2>
+          </div>
+          <span class="text-[9px] font-mono-hud text-[var(--accent-amber)]">BARS: TX | LINE: SCORE</span>
+        </div>
+
+        <div class="p-3 flex-1 flex flex-col justify-between space-y-2.5">
+          <!-- Combined Bars + Stepped Line SVG Chart -->
+          <div class="bg-[var(--bg-void)] border border-[var(--border-dim)] p-2.5">
+            <div class="flex items-center justify-between text-[10px] font-mono-hud mb-1.5">
+              <span id="chart-hover-info" class="text-[var(--text-muted)]">RECENT_BLOCKS[] DYNAMICS</span>
+              <span id="chart-hover-metric" class="text-[var(--accent-amber)] font-bold">SCORE: 1000</span>
+            </div>
+            <svg id="blocks-combo-chart" viewBox="0 0 320 115" class="w-full h-[115px] overflow-visible"></svg>
+          </div>
+
+          <!-- Compact Recent Blocks Strip -->
+          <div id="recent-blocks-strip" class="grid grid-cols-3 gap-1.5 font-mono-hud text-[10px]"></div>
+        </div>
+      </section>
+
+      <!-- MODULE 06: LEDGER HISTORY & ADDRESS EXPLORER (8 cols) -->
+      <section class="hud-module lg:col-span-8 flex flex-col justify-between">
+        <span class="crosshair-tl">+</span><span class="crosshair-tr">+</span><span class="crosshair-bl">+</span><span class="crosshair-br">+</span>
+
+        <div class="module-header px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="module-badge px-1.5 py-0.5 text-[10px]">06</span>
+            <h2 class="text-xs font-bold tracking-wider uppercase font-mono-hud">LEDGER &amp; EXPLORER // UTXO AUDIT</h2>
+          </div>
+
+          <!-- Address Explorer Input + Filter + CSV Export -->
+          <div class="flex flex-wrap items-center gap-1.5 font-mono-hud text-[10px]">
+            <input id="explorer-addr-input" type="text" placeholder="Inspect SHK1... address (blank = my vault)" class="tactical-input w-48 sm:w-64 px-2 py-1 text-[10px] text-[var(--text-main)]" />
+            <button onclick="inspectExplorerAddress()" class="tactical-btn px-2 py-1 text-[var(--accent-amber)] font-bold cursor-pointer">
+              INSPECT
+            </button>
+            <button onclick="resetExplorerToSelf()" class="tactical-btn px-2 py-1 text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer">
+              MY VAULT
+            </button>
+            <button onclick="exportHistoryCSV()" class="tactical-btn px-2 py-1 text-[var(--accent-coral)] font-bold cursor-pointer">
+              CSV ↓
+            </button>
+          </div>
+        </div>
+
+        <div class="p-3 flex-1 flex flex-col justify-between space-y-2">
+          <!-- Explorer Active Address Banner + Direction Filter -->
+          <div class="flex flex-wrap items-center justify-between gap-2 tactical-subpanel px-2.5 py-1.5 font-mono-hud text-[10px]">
+            <div class="truncate">
+              <span class="text-[var(--text-muted)]">TARGET: </span>
+              <span id="explorer-active-label" class="text-[var(--accent-amber)] font-bold">MY VAULT (SELF)</span>
+              <span class="text-[var(--text-dim)] mx-1.5">|</span>
+              <span class="text-[var(--text-muted)]">BAL: </span>
+              <span id="explorer-active-bal" class="text-[var(--text-main)] font-bold">0.00 SHK</span>
+            </div>
+            <div class="flex items-center gap-1">
+              <button onclick="setHistoryFilter('ALL')" data-hf="ALL" class="hf-btn px-2 py-0.5 bg-[var(--accent-amber)] text-[#0c0908] font-bold cursor-pointer">ALL</button>
+              <button onclick="setHistoryFilter('IN')" data-hf="IN" class="hf-btn px-2 py-0.5 bg-[var(--bg-void)] border border-[var(--border-dim)] text-[var(--text-muted)] cursor-pointer">IN ↓</button>
+              <button onclick="setHistoryFilter('OUT')" data-hf="OUT" class="hf-btn px-2 py-0.5 bg-[var(--bg-void)] border border-[var(--border-dim)] text-[var(--text-muted)] cursor-pointer">OUT ↑</button>
+              <button onclick="setHistoryFilter('REWARD')" data-hf="REWARD" class="hf-btn px-2 py-0.5 bg-[var(--bg-void)] border border-[var(--border-dim)] text-[var(--text-muted)] cursor-pointer">MINED ★</button>
+            </div>
+          </div>
+
+          <!-- Responsive Ledger Table -->
+          <div class="overflow-x-auto border border-[var(--border-dim)] bg-[var(--bg-void)] max-h-[205px] overflow-y-auto">
+            <table class="w-full text-left border-collapse font-mono-hud text-[10px]">
+              <thead class="sticky top-0 bg-[#1a120f] border-b border-[var(--border-bright)] text-[var(--text-muted)] uppercase">
+                <tr>
+                  <th class="py-1.5 px-2.5">BLK</th>
+                  <th class="py-1.5 px-2.5">TX_ID</th>
+                  <th class="py-1.5 px-2.5">TYPE / DIR</th>
+                  <th class="py-1.5 px-2.5">COUNTERPARTY</th>
+                  <th class="py-1.5 px-2.5 text-right">AMOUNT ₪</th>
+                  <th class="py-1.5 px-2.5 text-right">FEE</th>
+                  <th class="py-1.5 px-2.5 text-right">FINALITY</th>
                 </tr>
               </thead>
-              <tbody id="peersTable" class="divide-y divide-border/60 tabular-nums">
-                <tr><td colspan="5" class="py-6 text-center text-slate-500">No direct TCP peers</td></tr>
-              </tbody>
+              <tbody id="history-table-body" class="divide-y divide-[var(--border-dim)]/60"></tbody>
             </table>
           </div>
         </div>
-
-        <div class="shekel-card rounded-2xl p-5 space-y-3">
-          <h2 class="text-sm font-semibold text-amber-50">Discovery, CGNAT &amp; Subsystems</h2>
-          <div class="space-y-2.5 text-xs">
-            <div class="flex justify-between gap-2"><span class="text-slate-400">Known Seed Targets</span><span id="netSeedPeers" class="tabular-nums text-amber-200 font-semibold">0</span></div>
-            <div class="flex justify-between gap-2"><span class="text-slate-400">Live Seed Endpoint</span><a href="/api/seeds" target="_blank" class="font-mono text-accent hover:underline">/api/seeds</a></div>
-            <div class="flex justify-between gap-2"><span class="text-slate-400">Relay Endpoint(s)</span><span id="netRelayPeer" class="font-mono text-amber-100 text-right break-all">None</span></div>
-            <div class="flex justify-between gap-2"><span class="text-slate-400">Relay Swarm Size</span><span id="netRelayCount" class="tabular-nums text-amber-100">0</span></div>
-            <div class="flex justify-between gap-2"><span class="text-slate-400">STUN Public Addr</span><span id="netStunAddr" class="font-mono text-amber-100">None</span></div>
-            <div class="flex justify-between gap-2"><span class="text-slate-400">Storage Mode</span><span id="netStorage" class="font-mono text-emerald-300">append_log+snapshot</span></div>
-            <div class="flex justify-between gap-2"><span class="text-slate-400">External GUI Plugin</span><span id="netGuiMode" class="font-mono text-accent">external</span></div>
-          </div>
-        </div>
-      </div>
-
-      <div class="shekel-card rounded-2xl p-5">
-        <h2 class="text-sm font-semibold text-amber-50 mb-3">Daemon Telemetry Stream</h2>
-        <div id="eventLog" class="rounded-xl bg-[#080705] border border-border p-3.5 max-h-56 overflow-y-auto font-mono text-xs space-y-1.5 text-slate-400">
-          <div>[init] Telemetry listener started.</div>
-        </div>
-      </div>
-    </section>
-
+      </section>
+    </div>
   </main>
 
-  <!-- Mobile Bottom Navigation -->
-  <nav class="safe-bottom-nav md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#090807]/95 backdrop-blur-xl border-t border-border flex justify-around items-center h-16 px-2">
-    <button onclick="switchTab('overview')" id="mnav-overview" class="mnav-btn flex flex-col items-center gap-0.5 text-[11px] font-semibold text-accent"><span>Overview</span></button>
-    <button onclick="switchTab('ledger')" id="mnav-ledger" class="mnav-btn flex flex-col items-center gap-0.5 text-[11px] font-medium text-slate-400"><span>Ledger</span></button>
-    <button onclick="switchTab('wallet')" id="mnav-wallet" class="mnav-btn flex flex-col items-center gap-0.5 text-[11px] font-medium text-slate-400"><span>Wallet</span></button>
-    <button onclick="switchTab('network')" id="mnav-network" class="mnav-btn flex flex-col items-center gap-0.5 text-[11px] font-medium text-slate-400"><span>Network</span></button>
-  </nav>
-
-  <!-- Quick Send Modal -->
-  <div id="sendModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="modal-enter w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl bg-card border border-border p-6 space-y-4 shadow-2xl">
-      <div class="flex items-center justify-between">
-        <h3 class="text-base font-semibold text-amber-50">Send Shekels</h3>
-        <button onclick="closeModal('sendModal')" class="text-slate-400 hover:text-amber-100 text-sm px-2 py-1">Close</button>
-      </div>
-      <form onsubmit="event.preventDefault(); submitSendForm('modal');" class="space-y-3.5">
-        <div>
-          <label class="block text-xs text-slate-400 mb-1">Recipient Address</label>
-          <input id="modalSendTo" required placeholder="SHK1..." class="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-border focus:border-accent focus:outline-none text-xs font-mono text-amber-50" />
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs text-slate-400 mb-1">Amount (SHK)</label>
-            <input id="modalSendShk" required placeholder="1.00" class="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-border focus:border-accent focus:outline-none text-sm tabular-nums text-amber-50" />
-          </div>
-          <div>
-            <label class="block text-xs text-slate-400 mb-1">Initial Fee Bid (AGR)</label>
-            <input id="modalSendInitFee" type="number" min="2" value="20" class="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-border focus:border-accent focus:outline-none text-sm tabular-nums text-amber-50" />
-          </div>
-        </div>
-        <button type="submit" class="gold-btn w-full py-2.5 rounded-xl text-xs font-bold">Sign &amp; Broadcast</button>
-      </form>
+  <!-- BOTTOM LIVE MARQUEE TELEMETRY TICKER -->
+  <footer class="border-t border-[var(--border-bright)] bg-[#090605] overflow-hidden select-none">
+    <div id="marquee-track" class="marquee-inner py-1.5 font-mono-hud text-[10px] text-[var(--text-muted)]">
+      <!-- Populated & updated dynamically -->
     </div>
-  </div>
-
-  <!-- Session API Token & External Endpoint Modal -->
-  <div id="tokenModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="modal-enter w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl bg-card border border-border p-6 space-y-4 shadow-2xl">
-      <div class="flex items-center justify-between">
-        <h3 class="text-base font-semibold text-amber-50">Session Authentication &amp; Node URL</h3>
-        <button onclick="closeModal('tokenModal')" class="text-slate-400 hover:text-amber-100 text-sm px-2 py-1">Close</button>
-      </div>
-      <p class="text-xs text-slate-400">Mutating wallet actions require the session <code class="text-amber-200">X-Shekel-Token</code> printed by <code class="text-amber-200">shekeld</code> at startup.</p>
-      <div class="space-y-3">
-        <div>
-          <label class="block text-xs text-slate-400 mb-1">X-Shekel-Token</label>
-          <input id="tokenInput" type="password" placeholder="Paste 32-char daemon auth token" class="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-border focus:border-accent focus:outline-none text-xs font-mono text-amber-50" />
-        </div>
-        <div>
-          <label class="block text-xs text-slate-400 mb-1">Target Node API Base (blank = same origin)</label>
-          <input id="apiBaseInput" type="text" placeholder="http://127.0.0.1:8130" class="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-border focus:border-accent focus:outline-none text-xs font-mono text-amber-50" />
-        </div>
-        <button onclick="saveAuthSettings()" class="gold-btn w-full py-2.5 rounded-xl text-xs font-bold">Save Credentials</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Keyboard Shortcuts Modal -->
-  <div id="helpModal" class="hidden fixed inset-0 z-50 modal-backdrop flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="modal-enter w-full sm:max-w-sm rounded-t-2xl sm:rounded-2xl bg-card border border-border p-6 space-y-3 shadow-2xl">
-      <div class="flex items-center justify-between">
-        <h3 class="text-base font-semibold text-amber-50">Keyboard Shortcuts</h3>
-        <button onclick="closeModal('helpModal')" class="text-slate-400 hover:text-amber-100 text-sm px-2 py-1">Close</button>
-      </div>
-      <div class="space-y-2 text-xs">
-        <div class="flex justify-between py-1 border-b border-border/60"><span class="text-slate-400">Overview / Ledger / Wallet / Network</span><kbd class="px-2 py-0.5 rounded bg-surface border border-border text-amber-200">1 - 4</kbd></div>
-        <div class="flex justify-between py-1 border-b border-border/60"><span class="text-slate-400">Toggle Privacy Blur</span><kbd class="px-2 py-0.5 rounded bg-surface border border-border text-amber-200">P</kbd></div>
-        <div class="flex justify-between py-1 border-b border-border/60"><span class="text-slate-400">Quick Send Modal</span><kbd class="px-2 py-0.5 rounded bg-surface border border-border text-amber-200">S</kbd></div>
-        <div class="flex justify-between py-1"><span class="text-slate-400">Show Shortcuts</span><kbd class="px-2 py-0.5 rounded bg-surface border border-border text-amber-200">?</kbd></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Toast Stack -->
-  <div id="toastStack" class="fixed bottom-20 md:bottom-6 right-4 z-50 space-y-2 max-w-xs w-full pointer-events-none"></div>
+    <div class="hazard-ruler w-full"></div>
+  </footer>
 
   <script>
-    const state = {
-      activeTab: 'overview',
-      paused: false,
-      privacy: false,
-      token: sessionStorage.getItem('shekel_api_token') || '',
-      apiBase: localStorage.getItem('shekel_api_base') || '',
-      status: null,
-      historyFilter: 'ALL',
-      historyEntries: [],
-      lastLogSig: '',
-      chartSamples: [],
-      watchlist: JSON.parse(localStorage.getItem('shekel_watchlist') || '[]'),
+    // =========================================================================
+    // 1. TOKEN INITIALIZATION & LOCAL STORAGE STATE
+    // =========================================================================
+    const STORAGE_KEYS = {
+      TOKEN: 'shekel_api_token_v2',
+      BASE_URL: 'shekel_api_base_url_v2',
+      CONTACTS: 'shekel_contacts_v2'
     };
 
-    (function captureUrlParams() {
-      const p = new URLSearchParams(window.location.search);
-      const urlTok = p.get('token');
-      const urlNode = p.get('node');
-      if (urlTok) {
-        state.token = urlTok.trim();
-        sessionStorage.setItem('shekel_api_token', state.token);
-        p.delete('token');
-        const nextUrl = window.location.pathname + (p.toString() ? '?' + p.toString() : '') + window.location.hash;
-        window.history.replaceState({}, document.title, nextUrl);
-      }
-      if (urlNode) {
-        state.apiBase = urlNode.replace(/\/+$/, '');
-        localStorage.setItem('shekel_api_base', state.apiBase);
+    // Extract ?token=... from URL immediately and clean address bar
+    (function bootstrapAuthToken() {
+      const params = new URLSearchParams(window.location.search);
+      const urlToken = params.get('token');
+      if (urlToken && urlToken.trim().length > 0) {
+        const cleanToken = urlToken.trim();
+        localStorage.setItem(STORAGE_KEYS.TOKEN, cleanToken);
+        sessionStorage.setItem(STORAGE_KEYS.TOKEN, cleanToken);
+        params.delete('token');
+        const newQuery = params.toString();
+        const cleanUrl = window.location.pathname + (newQuery ? `?${newQuery}` : '') + window.location.hash;
+        window.history.replaceState({}, document.title, cleanUrl);
       }
     })();
 
-    function apiUrl(path) {
-      const base = state.apiBase ? state.apiBase.replace(/\/+$/, '') : '';
-      return base + path;
+    function getAuthToken() {
+      return sessionStorage.getItem(STORAGE_KEYS.TOKEN) || localStorage.getItem(STORAGE_KEYS.TOKEN) || '';
     }
 
-    function esc(s) {
-      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    function getApiBaseUrl() {
+      return (localStorage.getItem(STORAGE_KEYS.BASE_URL) || '').replace(/\/+$/, '');
     }
 
-    function fmtShk(agr) {
-      const n = Number(agr) || 0;
-      const whole = Math.floor(n / 100);
-      const rem = Math.abs(n % 100);
-      return `${whole.toLocaleString('en-US')}.${rem < 10 ? '0' + rem : rem} SHK`;
+    function escHtml(s) {
+      return String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
 
-    function setSendPreset(val) {
-      document.getElementById('inlineSendShk').value = val;
+    let contacts = JSON.parse(localStorage.getItem(STORAGE_KEYS.CONTACTS) || '[]');
+    if (!Array.isArray(contacts)) contacts = [];
+
+    let hideBalance = false;
+    let demoMode = false;
+    let consecutiveFailures = 0;
+    let explorerAddress = ''; // empty = self validator_addr
+    let historyFilter = 'ALL';
+    let lastHistoryEntries = [];
+    let activePipelineStage = 1;
+    let lastObservedHeight = null;
+
+    // =========================================================================
+    // 2. DEMO TELEMETRY STATE (Activated automatically only if daemon is offline)
+    // =========================================================================
+    const demoSnapshot = {
+      network_id: 'shekel-mainnet',
+      height: 14,
+      finalized_blocks: 12,
+      tip_hash: '0c6359f76d91a84e2b9104f18c7d22a9',
+      minyan_connected: 3,
+      minyan_size: 2,
+      mempool_count: 1,
+      quarantine_count: 0,
+      validator_addr: 'SHK1KcxRvbyvYsaMZmQgP2xSsA8UGrE2Xngs1',
+      validator_balance_agr: 80000,
+      validator_balance_fmt: '800.00 SHK (80000 AGR)',
+      wallet_source: 'wallet:./shekel_wallet.key',
+      stun_addr: '203.0.113.10:6130',
+      relay_peer: '203.0.113.10:6145',
+      relay_connected: true,
+      relay_peers: 3,
+      known_seed_peers: 2,
+      storage_mode: 'append_log+snapshot',
+      web_gui_mode: 'external',
+      invite_code: 'SHEKEL-INVITE/1/203.0.113.10/6130/shekel-mainnet/2/6/fast',
+      shabbat_mode: 'fast',
+      shabbat_active: false,
+      hashrate_hps: 18450,
+      blocks_mined: 4,
+      difficulty_bits: 6,
+      uptime_sec: 3725,
+      cpu_load_tenths: 124,
+      utxo_count: 19,
+      tzedakah_balance_agr: 50042,
+      circulating_supply_agr: 1620000,
+      peers: [
+        { endpoint: '127.0.0.1:6131', addr: 'SHK1Moshe7x9QaLp2vN8kR4wTz6yB1mC3dF5gH', height: '6131', rtt_ms: 4, score: 920 },
+        { endpoint: '203.0.113.10:6145', addr: 'SHK1Relay9kL2jH4gF6dS8aP0oI7uY5tR3eW1q', height: '6145', rtt_ms: 19, score: 880 },
+        { endpoint: '198.51.100.42:6130', addr: 'SHK1Sarah3mP8zX1cV4bN7qW2eR5tY9uI0oP2a', height: '6130', rtt_ms: 34, score: 810 }
+      ],
+      recent_blocks: [
+        { height: 9, hash: '8f12c04b91e2', validator: 'SHK1Moshe7x9...', tx_count: 2, score: 2100, finalized: true },
+        { height: 10, hash: '4a77d91e30c4', validator: 'SHK1KcxRvbyv...', tx_count: 4, score: 2450, finalized: true },
+        { height: 11, hash: '9e31b82f54a1', validator: 'SHK1Sarah3mP...', tx_count: 1, score: 1980, finalized: true },
+        { height: 12, hash: '2c84a19d77b6', validator: 'SHK1KcxRvbyv...', tx_count: 5, score: 3120, finalized: true },
+        { height: 13, hash: '7d50e63c18f9', validator: 'SHK1Moshe7x9...', tx_count: 2, score: 2640, finalized: false },
+        { height: 14, hash: '0c6359f76d91', validator: 'SHK1KcxRvbyv...', tx_count: 3, score: 2850, finalized: true }
+      ],
+      mempool: [
+        { tx_id: '2966ff4f368c', tx_type: 'TRANSFER', initial_fee_bid: 20, min_fee: 5, chutzpah_ceiling: 30 }
+      ]
+    };
+
+    let nodeState = Object.assign({}, demoSnapshot, {
+      height: 0,
+      finalized_blocks: 1,
+      validator_addr: '',
+      validator_balance_agr: 0,
+      peers: [],
+      recent_blocks: [],
+      mempool: []
+    });
+
+    let demoHistory = [
+      { height: 14, timestamp: '14:21:08', tx_id: '0c6359f76d91', tx_type: 'TRANSFER', direction: 'OUT', amount_agr: 2500, fee_agr: 14, counterparty: 'SHK1Moshe7x9QaLp2vN8kR4wTz6yB1mC3dF5gH', finality: 'FINALIZED' },
+      { height: 13, timestamp: '14:18:44', tx_id: '7d50e63c18f9', tx_type: 'COINBASE', direction: 'REWARD', amount_agr: 5000, fee_agr: 0, counterparty: 'PROTOCOL', finality: 'TENTATIVE' },
+      { height: 12, timestamp: '14:12:19', tx_id: '2c84a19d77b6', tx_type: 'TRANSFER', direction: 'IN', amount_agr: 15000, fee_agr: 12, counterparty: 'SHK1Sarah3mP8zX1cV4bN7qW2eR5tY9uI0oP2a', finality: 'FINALIZED' },
+      { height: 10, timestamp: '14:04:51', tx_id: '4a77d91e30c4', tx_type: 'SUBSIDY', direction: 'SUBSIDY', amount_agr: 5, fee_agr: 0, counterparty: 'PROTOCOL', finality: 'FINALIZED' },
+      { height: 9, timestamp: '13:55:02', tx_id: '8f12c04b91e2', tx_type: 'DUST_CONSOLIDATION', direction: 'SELF', amount_agr: 5, fee_agr: 0, counterparty: 'SELF', finality: 'FINALIZED' }
+    ];
+
+    // =========================================================================
+    // 3. UTILITIES: FORMATTING, CLIPBOARD, TOASTS & CONTACT RESOLUTION
+    // =========================================================================
+    function formatShkFromAgr(agr) {
+      const val = (Number(agr || 0) / 100);
+      return val.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
 
-    function toast(msg, kind = 'info') {
-      const stack = document.getElementById('toastStack');
+    function shortAddr(addr) {
+      if (!addr) return '—';
+      if (addr.length <= 16) return addr;
+      return `${addr.slice(0, 8)}...${addr.slice(-6)}`;
+    }
+
+    function resolveContactLabel(addr) {
+      if (!addr) return '—';
+      if (addr === 'PROTOCOL') return 'PROTOCOL // GENESIS-TREASURY';
+      if (nodeState.validator_addr && addr === nodeState.validator_addr) return 'MY VAULT (SELF)';
+      const found = contacts.find(c => c.addr.toLowerCase() === addr.toLowerCase());
+      return found ? `${found.name} (${shortAddr(addr)})` : shortAddr(addr);
+    }
+
+    function showToast(title, message, tone = 'amber') {
+      const container = document.getElementById('toast-container');
+      const borderCol = tone === 'emerald' ? 'border-[var(--accent-emerald)]' : tone === 'coral' ? 'border-[var(--accent-coral)]' : 'border-[var(--accent-amber)]';
+      const titleCol = tone === 'emerald' ? 'text-[var(--accent-emerald)]' : tone === 'coral' ? 'text-[var(--accent-coral)]' : 'text-[var(--accent-amber)]';
+
       const el = document.createElement('div');
-      const tone = kind === 'error'
-        ? 'border-rose-500/40 text-rose-200'
-        : kind === 'success'
-        ? 'border-emerald-500/40 text-emerald-200'
-        : 'border-border text-amber-100';
-      el.className = `pointer-events-auto rounded-xl bg-card/95 backdrop-blur border ${tone} px-4 py-3 text-xs shadow-xl widget-enter`;
-      el.textContent = msg;
-      stack.appendChild(el);
-      setTimeout(() => { el.remove(); }, 3400);
+      el.className = `pointer-events-auto bg-[var(--bg-card)] border ${borderCol} px-3 py-2 shadow-[0_10px_30px_rgba(0,0,0,0.88)] font-mono-hud text-[11px] transition-opacity duration-300`;
+      el.innerHTML = `
+        <div class="font-bold uppercase ${titleCol}">${escHtml(title)}</div>
+        <div class="text-[10px] text-[var(--text-main)] mt-0.5 break-words">${escHtml(message)}</div>
+      `;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 3800);
     }
 
-    function pushLog(msg) {
-      const box = document.getElementById('eventLog');
-      const ts = new Date().toISOString().slice(11, 19);
-      const row = document.createElement('div');
-      row.innerHTML = `<span class="text-accent">[${ts}]</span> ${esc(msg)}`;
-      box.prepend(row);
-      while (box.children.length > 30) box.removeChild(box.lastChild);
-    }
-
-    function switchTab(tab) {
-      state.activeTab = tab;
-      document.querySelectorAll('.tab-section').forEach(el => el.classList.add('hidden'));
-      document.getElementById('tab-' + tab).classList.remove('hidden');
-
-      document.querySelectorAll('.tab-pill').forEach(btn => {
-        btn.classList.remove('bg-accent', 'text-[#140e02]', 'font-semibold');
-        btn.classList.add('text-slate-400', 'font-medium');
-      });
-      const activePill = document.getElementById('nav-' + tab);
-      if (activePill) {
-        activePill.classList.add('bg-accent', 'text-[#140e02]', 'font-semibold');
-        activePill.classList.remove('text-slate-400', 'font-medium');
-      }
-
-      document.querySelectorAll('.mnav-btn').forEach(btn => {
-        btn.classList.remove('text-accent', 'font-semibold');
-        btn.classList.add('text-slate-400', 'font-medium');
-      });
-      const activeMob = document.getElementById('mnav-' + tab);
-      if (activeMob) {
-        activeMob.classList.add('text-accent', 'font-semibold');
-        activeMob.classList.remove('text-slate-400', 'font-medium');
-      }
-
-      if (tab === 'ledger' && state.historyEntries.length === 0) queryLedger();
-      if (tab === 'wallet') renderWatchlist();
-    }
-
-    function togglePrivacy() {
-      state.privacy = !state.privacy;
-      document.body.classList.toggle('privacy-mode', state.privacy);
-      toast(state.privacy ? 'Privacy blur enabled' : 'Privacy blur disabled');
-    }
-
-    function togglePolling() {
-      state.paused = !state.paused;
-      const dot = document.getElementById('liveDot');
-      const lbl = document.getElementById('liveLabel');
-      if (state.paused) {
-        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
-        lbl.textContent = 'Paused';
-      } else {
-        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 live-pulse';
-        lbl.textContent = 'Live';
-        refreshStatus();
-      }
-    }
-
-    function openModal(id) {
-      if (id === 'tokenModal') {
-        document.getElementById('tokenInput').value = state.token;
-        document.getElementById('apiBaseInput').value = state.apiBase;
-      }
-      document.getElementById(id).classList.remove('hidden');
-    }
-
-    function closeModal(id) {
-      document.getElementById(id).classList.add('hidden');
-    }
-
-    function saveAuthSettings() {
-      state.token = document.getElementById('tokenInput').value.trim();
-      state.apiBase = document.getElementById('apiBaseInput').value.trim().replace(/\/+$/, '');
-      if (state.token) sessionStorage.setItem('shekel_api_token', state.token);
-      else sessionStorage.removeItem('shekel_api_token');
-      if (state.apiBase) localStorage.setItem('shekel_api_base', state.apiBase);
-      else localStorage.removeItem('shekel_api_base');
-      updateTokenIndicator();
-      closeModal('tokenModal');
-      toast('Dashboard credentials saved', 'success');
-      refreshStatus();
-    }
-
-    function updateTokenIndicator() {
-      const txt = document.getElementById('tokenStateText');
-      txt.textContent = state.token ? 'Token Ready' : 'Set Token';
-      txt.className = state.token ? 'hidden sm:inline text-emerald-300' : 'hidden sm:inline text-amber-300';
-    }
-
-    async function copyText(text, successMsg) {
-      if (!text) return toast('Nothing to copy yet', 'error');
+    async function copyText(text, label = 'Copied to clipboard') {
+      if (!text || text === '—') return;
       try {
-        await navigator.clipboard.writeText(text);
-        toast(successMsg, 'success');
-      } catch (_) {
-        toast('Clipboard copy unavailable', 'error');
-      }
-    }
-
-    function renderBalanceChart() {
-      const pts = state.chartSamples;
-      document.getElementById('chartRangeLabel').textContent = `${pts.length} samples`;
-      if (pts.length < 1) return;
-      const vals = pts.map(p => p.bal);
-      const minV = Math.min(...vals);
-      const maxV = Math.max(...vals);
-      document.getElementById('chartMaxLbl').textContent = `Max: ${fmtShk(maxV)}`;
-      document.getElementById('chartMinLbl').textContent = `Min: ${fmtShk(minV)}`;
-
-      if (pts.length >= 2) {
-        const delta = pts[pts.length - 1].bal - pts[0].bal;
-        const dEl = document.getElementById('chartDeltaLabel');
-        if (delta > 0) {
-          dEl.textContent = `+${fmtShk(delta)}`;
-          dEl.className = 'money-val tabular-nums text-xs font-semibold text-emerald-300';
-        } else if (delta < 0) {
-          dEl.textContent = `-${fmtShk(Math.abs(delta))}`;
-          dEl.className = 'money-val tabular-nums text-xs font-semibold text-rose-300';
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
         } else {
-          dEl.textContent = '0.00 SHK';
-          dEl.className = 'money-val tabular-nums text-xs font-medium text-slate-400';
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
         }
-      }
-
-      if (pts.length < 2) return;
-      const w = 600, h = 120, pad = 10;
-      const span = Math.max(1, maxV - minV);
-      const coords = pts.map((p, idx) => {
-        const x = (idx / (pts.length - 1)) * w;
-        const y = h - pad - ((p.bal - minV) / span) * (h - pad * 2);
-        return [x.toFixed(1), y.toFixed(1)];
-      });
-      const lineD = coords.map((c, i) => (i === 0 ? `M ${c[0]} ${c[1]}` : `L ${c[0]} ${c[1]}`)).join(' ');
-      const areaD = `${lineD} L ${w} ${h} L 0 ${h} Z`;
-      document.getElementById('chartLinePath').setAttribute('d', lineD);
-      document.getElementById('chartAreaPath').setAttribute('d', areaD);
-      const last = coords[coords.length - 1];
-      document.getElementById('chartEndDot').setAttribute('cx', last[0]);
-      document.getElementById('chartEndDot').setAttribute('cy', last[1]);
-    }
-
-    async function refreshStatus() {
-      if (state.paused) return;
-      try {
-        const res = await fetch(apiUrl('/api/status'), { cache: 'no-store' });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const d = await res.json();
-        state.status = d;
-        state.chartSamples.push({ h: d.height, bal: Number(d.validator_balance_agr || 0) });
-        if (state.chartSamples.length > 36) state.chartSamples.shift();
-        renderStatus(d);
-        renderBalanceChart();
-      } catch (_) {
-        document.getElementById('liveDot').className = 'w-2 h-2 rounded-full bg-rose-400';
-        document.getElementById('liveLabel').textContent = 'Offline';
+        showToast('CLIPBOARD // OK', label, 'emerald');
+      } catch (e) {
+        showToast('CLIPBOARD // ERR', 'Copy failed', 'coral');
       }
     }
 
-    function renderStatus(d) {
-      document.getElementById('liveDot').className = 'w-2 h-2 rounded-full bg-emerald-400 live-pulse';
-      document.getElementById('liveLabel').textContent = 'Live';
-      document.getElementById('netChip').textContent = d.network_id;
+    function copyMyAddress() {
+      copyText(nodeState.validator_addr, `Address ${shortAddr(nodeState.validator_addr)} copied`);
+    }
 
-      document.getElementById('heroShk').textContent = fmtShk(d.validator_balance_agr);
-      document.getElementById('heroAgr').textContent = `${Number(d.validator_balance_agr || 0).toLocaleString('en-US')} AGR`;
-      document.getElementById('heroAddr').textContent = d.validator_addr;
-      document.getElementById('walletSourcePill').textContent = d.wallet_source || 'seed';
-      document.getElementById('walletSrcDetail').textContent = d.wallet_source || 'seed';
-      document.getElementById('walletAddrDetail').textContent = d.validator_addr;
-      document.getElementById('inviteCodeBox').textContent = d.invite_code || '--';
-      document.getElementById('tipDigestVal').textContent = d.tip_hash || '--';
+    function toggleHideBalance() {
+      hideBalance = !hideBalance;
+      document.getElementById('btn-hide-bal').textContent = hideBalance ? '[SHOW]' : '[MASK]';
+      renderStatusUI(nodeState);
+    }
 
-      const sbPill = document.getElementById('shabbatPill');
-      const sbText = document.getElementById('shabbatText');
-      if (d.shabbat_active) {
-        sbPill.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-amber-500/10 border border-amber-500/30 text-amber-300';
-        sbText.textContent = `Shabbat (${d.shabbat_mode}): Frozen`;
-      } else {
-        sbPill.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-emerald-500/10 border border-emerald-500/30 text-emerald-300';
-        sbText.textContent = `Shabbat (${d.shabbat_mode}): Active`;
-      }
+    function formatUptime(sec) {
+      const s = Number(sec || 0);
+      const h = Math.floor(s / 3600).toString().padStart(2, '0');
+      const m = Math.floor((s % 3600) / 60).toString().padStart(2, '0');
+      const rem = Math.floor(s % 60).toString().padStart(2, '0');
+      return `${h}h ${m}m ${rem}s`;
+    }
 
-      document.getElementById('kpiHeight').textContent = d.height;
-      document.getElementById('kpiFinalized').textContent = `${d.finalized_blocks} finalized blocks`;
-
-      const minyanPct = Math.min(100, Math.round(((d.minyan_connected || 0) / Math.max(1, d.minyan_size || 1)) * 100));
-      document.getElementById('kpiMinyan').textContent = `${d.minyan_connected} / ${d.minyan_size}`;
-      document.getElementById('kpiMinyanPct').textContent = `${minyanPct}%`;
-      document.getElementById('kpiMinyanBar').style.width = `${minyanPct}%`;
-      document.getElementById('kpiMinyanState').textContent = d.minyan_connected >= d.minyan_size ? 'Quorum Ready' : 'Awaiting Peers';
-
-      document.getElementById('kpiHashrate').textContent = `${d.hashrate_hps} H/s`;
-      document.getElementById('kpiMined').textContent = `${d.blocks_mined} local blocks mined`;
-      document.getElementById('kpiTemp').textContent = `${(d.cpu_temp_tenths / 10).toFixed(1)} C`;
-      document.getElementById('kpiMempool').textContent = `${d.mempool_count} mempool / ${d.quarantine_count} quarantine`;
-      document.getElementById('mempoolBadge').textContent = d.mempool_count;
-
-      const transportLabel = d.relay_connected ? 'Direct P2P + TCP Relay' : 'Direct P2P';
-      document.getElementById('transportVal').textContent = transportLabel;
-      document.getElementById('stunVal').textContent = d.stun_addr || 'Not probed';
-      document.getElementById('storageVal').textContent = d.storage_mode || 'append_log+snapshot';
-      document.getElementById('guiModeVal').textContent = d.web_gui_mode || 'external';
-
-      document.getElementById('netSeedPeers').textContent = d.known_seed_peers ?? 0;
-      document.getElementById('netRelayPeer').textContent = d.relay_peer || 'None';
-      document.getElementById('netRelayCount').textContent = d.relay_peers || 0;
-      document.getElementById('netStunAddr').textContent = d.stun_addr || 'None';
-      document.getElementById('netStorage').textContent = d.storage_mode || 'append_log+snapshot';
-      document.getElementById('netGuiMode').textContent = d.web_gui_mode || 'external';
-      const relayPill = document.getElementById('relayStatusPill');
-      relayPill.textContent = d.relay_connected ? 'Relay: Connected' : 'Relay: Inactive';
-      relayPill.className = d.relay_connected
-        ? 'px-2.5 py-0.5 rounded-full text-[11px] bg-emerald-500/10 border border-emerald-500/30 text-emerald-300'
-        : 'px-2.5 py-0.5 rounded-full text-[11px] bg-surface border border-border text-slate-400';
-
-      const bb = document.getElementById('blocksTable');
-      bb.innerHTML = d.recent_blocks && d.recent_blocks.length
-        ? d.recent_blocks.map(b => `
-          <tr class="hover:bg-surface/60 transition-colors">
-            <td class="py-2.5 font-semibold text-amber-50">#${b.height}</td>
-            <td class="py-2.5 font-mono text-amber-200/80">${esc(b.hash)}</td>
-            <td class="py-2.5 font-mono text-slate-400">${esc(String(b.validator).slice(0, 14))}..</td>
-            <td class="py-2.5 text-slate-300">${b.tx_count}</td>
-            <td class="py-2.5 text-slate-300">${b.score}</td>
-            <td class="py-2.5 text-right">
-              <span class="px-2 py-0.5 rounded-full text-[11px] ${b.finalized ? 'bg-emerald-500/10 text-emerald-300 border border-emerald-500/30' : 'bg-amber-500/10 text-amber-300 border border-amber-500/30'}">${b.finalized ? 'Finalized' : 'Tentative'}</span>
-            </td>
-          </tr>`).join('')
-        : '<tr><td colspan="6" class="py-6 text-center text-slate-500">No blocks recorded</td></tr>';
-
-      const ml = document.getElementById('mempoolList');
-      ml.innerHTML = d.mempool && d.mempool.length
-        ? d.mempool.map(m => `
-          <div class="p-3 rounded-xl bg-surface border border-border flex items-center justify-between gap-2">
-            <div>
-              <div class="font-mono text-amber-50">${esc(m.tx_id)}</div>
-              <div class="text-[11px] text-slate-400">${esc(m.tx_type)}</div>
-            </div>
-            <div class="text-right tabular-nums text-[11px] text-accent">bid ${m.initial_fee_bid} / min ${m.min_fee} AGR</div>
-          </div>`).join('')
-        : '<div class="py-6 text-center text-slate-500">Mempool empty</div>';
-
-      const pt = document.getElementById('peersTable');
-      pt.innerHTML = d.peers && d.peers.length
-        ? d.peers.map(p => `
-          <tr class="hover:bg-surface/60 transition-colors">
-            <td class="py-2.5 font-mono text-amber-100">${esc(p.endpoint)}</td>
-            <td class="py-2.5 font-mono text-slate-400">${esc(p.addr)}</td>
-            <td class="py-2.5 text-slate-300">${esc(p.height)}</td>
-            <td class="py-2.5 text-slate-300">${p.rtt_ms}</td>
-            <td class="py-2.5 text-right text-emerald-300 font-semibold">${p.score}</td>
-          </tr>`).join('')
-        : '<tr><td colspan="5" class="py-6 text-center text-slate-500">No direct TCP peer links</td></tr>';
-
-      const sig = `${d.height}|${d.finalized_blocks}|${d.minyan_connected}|${d.mempool_count}|${d.shabbat_active}`;
-      if (sig !== state.lastLogSig) {
-        state.lastLogSig = sig;
-        pushLog(`height=${d.height} finalized=${d.finalized_blocks} minyan=${d.minyan_connected}/${d.minyan_size} mempool=${d.mempool_count} relay=${d.relay_connected}`);
+    function updateUtcClock() {
+      const el = document.getElementById('hdr-utc-clock');
+      if (el) {
+        el.textContent = `UTC ${new Date().toISOString().slice(11, 19)}`;
       }
     }
 
-    function saveWatchlist() {
-      localStorage.setItem('shekel_watchlist', JSON.stringify(state.watchlist));
+    // =========================================================================
+    // 4. CONTACTS MANAGEMENT (localStorage)
+    // =========================================================================
+    function saveContacts() {
+      localStorage.setItem(STORAGE_KEYS.CONTACTS, JSON.stringify(contacts));
+      renderQuickContactChips();
+      renderContactsModalList();
+      renderStatusUI(nodeState);
+      renderHistoryTable(demoMode ? demoHistory : lastHistoryEntries);
     }
 
-    function addWatchlistEntry() {
-      const label = document.getElementById('watchLabelInput').value.trim();
-      const addr = document.getElementById('watchAddrInput').value.trim();
-      if (!label || !addr) return;
-      state.watchlist.push({ label, addr, bal: null });
-      saveWatchlist();
-      document.getElementById('watchLabelInput').value = '';
-      document.getElementById('watchAddrInput').value = '';
-      renderWatchlist();
-      refreshWatchlistBalances();
-    }
-
-    function removeWatchlistEntry(idx) {
-      state.watchlist.splice(idx, 1);
-      saveWatchlist();
-      renderWatchlist();
-    }
-
-    function useWatchlistAddress(addr) {
-      document.getElementById('inlineSendTo').value = addr;
-      document.getElementById('modalSendTo').value = addr;
-      document.getElementById('ledgerAddrInput').value = addr;
-      toast('Address loaded into Send & Ledger inputs', 'success');
-    }
-
-    function renderWatchlist() {
-      const grid = document.getElementById('watchlistGrid');
-      if (!state.watchlist.length) {
-        grid.innerHTML = '<div class="py-4 text-slate-500">No saved addresses yet.</div>';
+    function renderQuickContactChips() {
+      const container = document.getElementById('quick-contact-chips');
+      if (!container) return;
+      if (contacts.length === 0) {
+        container.innerHTML = `<span class="text-[9px] font-mono-hud text-[var(--text-muted)]">Tip: add friend addresses in + ADDRESS BOOK for 1-click transfers</span>`;
         return;
       }
-      grid.innerHTML = state.watchlist.map((w, idx) => `
-        <div class="p-3.5 rounded-xl bg-surface border border-border flex flex-col justify-between gap-2.5">
-          <div class="flex items-center justify-between gap-2">
-            <span class="font-semibold text-amber-100">${esc(w.label)}</span>
-            <span class="money-val tabular-nums text-emerald-300 font-semibold">${w.bal !== null ? fmtShk(w.bal) : '--'}</span>
+      container.innerHTML = contacts.slice(0, 5).map((c, idx) => `
+        <button type="button" data-cidx="${idx}" onclick="selectRecipientByIdx(${idx})" class="px-2 py-0.5 bg-[var(--bg-void)] border border-[var(--border-dim)] hover:border-[var(--accent-amber)] text-[10px] font-mono-hud text-[var(--text-main)] truncate max-w-[140px] cursor-pointer" title="${escHtml(c.addr)}">
+          @${escHtml(c.name.split(' ')[0])}
+        </button>
+      `).join('');
+    }
+
+    function selectRecipientByIdx(idx) {
+      const c = contacts[idx];
+      if (!c) return;
+      selectRecipientContact(c.addr);
+    }
+
+    function selectRecipientContact(addr) {
+      const input = document.getElementById('tx-to');
+      input.value = addr;
+      input.focus();
+      showToast('RECIPIENT LOCKED', resolveContactLabel(addr), 'amber');
+    }
+
+    function renderContactsModalList() {
+      const list = document.getElementById('contacts-list');
+      if (!list) return;
+      if (contacts.length === 0) {
+        list.innerHTML = `<div class="p-4 text-center text-[11px] text-[var(--text-muted)] font-mono-hud">Address book is empty — add a friend's SHK1... address above</div>`;
+        return;
+      }
+      list.innerHTML = contacts.map((c, idx) => `
+        <div class="p-2.5 flex items-center justify-between gap-2 font-mono-hud text-[11px] hover:bg-[var(--bg-card-inner)]">
+          <div class="truncate">
+            <div class="font-bold text-[var(--accent-amber)]">${escHtml(c.name)}</div>
+            <div class="text-[10px] text-[var(--text-muted)] truncate">${escHtml(c.addr)}</div>
           </div>
-          <div class="font-mono text-[11px] text-slate-400 break-all">${esc(w.addr)}</div>
-          <div class="flex items-center gap-2 pt-1">
-            <button onclick="useWatchlistAddress('${esc(w.addr)}')" class="px-2.5 py-1 rounded-lg bg-card hover:bg-cardHover border border-border text-[11px] text-amber-200">Use</button>
-            <button onclick="removeWatchlistEntry(${idx})" class="px-2.5 py-1 rounded-lg bg-card hover:bg-cardHover border border-border text-[11px] text-rose-300 ml-auto">Remove</button>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button onclick="selectRecipientByIdx(${idx}); closeModal('contacts-modal');" class="px-2 py-1 bg-[var(--accent-amber)] text-[#0c0908] font-bold text-[10px] cursor-pointer">SEND</button>
+            <button onclick="inspectContactByIdx(${idx}); closeModal('contacts-modal');" class="px-2 py-1 border border-[var(--border-bright)] text-[var(--text-main)] text-[10px] cursor-pointer">AUDIT</button>
+            <button onclick="removeContact(${idx})" class="px-1.5 py-1 border border-[var(--border-dim)] text-[var(--accent-coral)] text-[10px] cursor-pointer">✕</button>
           </div>
         </div>
       `).join('');
     }
 
-    async function refreshWatchlistBalances() {
-      for (let i = 0; i < state.watchlist.length; i++) {
-        try {
-          const res = await fetch(apiUrl('/api/balance?address=' + encodeURIComponent(state.watchlist[i].addr)), { cache: 'no-store' });
-          const d = await res.json();
-          if (res.ok && d.ok) state.watchlist[i].bal = d.balance_agr;
-        } catch (_) {}
-      }
-      saveWatchlist();
-      renderWatchlist();
+    function inspectContactByIdx(idx) {
+      const c = contacts[idx];
+      if (c) inspectSpecificAddress(c.addr);
     }
 
-    async function queryLedger() {
-      const addr = document.getElementById('ledgerAddrInput').value.trim();
-      const qs = addr ? `?address=${encodeURIComponent(addr)}&limit=50` : '?limit=50';
-      try {
-        const res = await fetch(apiUrl('/api/history' + qs), { cache: 'no-store' });
-        const d = await res.json();
-        if (!res.ok || !d.ok) throw new Error(d.error || 'Failed querying ledger');
-        document.getElementById('ledgerInspectedAddr').textContent = d.address;
-        document.getElementById('ledgerInspectedBal').textContent = `${fmtShk(d.balance_agr)} (${d.balance_agr} AGR)`;
-        state.historyEntries = d.entries || [];
-        renderHistory();
-      } catch (err) {
-        toast(err.message, 'error');
-      }
-    }
-
-    function exportHistoryCsv() {
-      if (!state.historyEntries.length) return toast('No history entries to export', 'error');
-      const hdr = 'height,timestamp,tx_id,tx_type,direction,amount_agr,fee_agr,counterparty,finality\n';
-      const rows = state.historyEntries.map(e =>
-        `${e.height},${e.timestamp},"${e.tx_id}","${e.tx_type}","${e.direction}",${e.amount_agr},${e.fee_agr},"${e.counterparty}","${e.finality}"`
-      ).join('\n');
-      const blob = new Blob([hdr + rows], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'shekelchain_history.csv';
-      a.click();
-      URL.revokeObjectURL(url);
-      toast('Exported shekelchain_history.csv', 'success');
-    }
-
-    function setHistoryFilter(f) {
-      state.historyFilter = f;
-      document.querySelectorAll('.hist-flt').forEach(btn => {
-        btn.classList.remove('bg-accent', 'text-[#140e02]', 'font-semibold');
-        btn.classList.add('text-slate-400', 'font-medium');
-      });
-      const active = document.getElementById('flt-' + f);
-      if (active) {
-        active.classList.add('bg-accent', 'text-[#140e02]', 'font-semibold');
-        active.classList.remove('text-slate-400', 'font-medium');
-      }
-      renderHistory();
-    }
-
-    function renderHistory() {
-      const tbody = document.getElementById('historyTable');
-      const items = state.historyEntries.filter(e => {
-        if (state.historyFilter === 'ALL') return true;
-        if (state.historyFilter === 'IN') return e.direction === 'IN';
-        if (state.historyFilter === 'OUT') return e.direction === 'OUT';
-        if (state.historyFilter === 'REWARD') return e.direction === 'REWARD' || e.direction === 'SUBSIDY' || e.direction === 'MAASER';
-        return true;
-      });
-      if (!items.length) {
-        tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-500">No matching transactions recorded</td></tr>';
+    function addContact() {
+      const nameEl = document.getElementById('new-contact-name');
+      const addrEl = document.getElementById('new-contact-addr');
+      const name = nameEl.value.trim();
+      const addr = addrEl.value.trim();
+      if (!name || !addr.startsWith('SHK1')) {
+        showToast('VALIDATION ERROR', 'Provide an alias and valid SHK1... address', 'coral');
         return;
       }
-      tbody.innerHTML = items.map(e => {
-        const isOut = e.direction === 'OUT';
-        const amtCls = isOut ? 'text-rose-400' : 'text-emerald-400';
-        const prefix = isOut ? '-' : '+';
+      contacts = contacts.filter(x => x.addr !== addr);
+      contacts.unshift({ name, addr });
+      nameEl.value = '';
+      addrEl.value = '';
+      saveContacts();
+      showToast('CONTACT SAVED', `${name} added to directory`, 'emerald');
+    }
+
+    function removeContact(idx) {
+      contacts.splice(idx, 1);
+      saveContacts();
+    }
+
+    // =========================================================================
+    // 5. SAFE FEE AUCTION CALCULATOR (>= 0.1% for >= 100 SHK to avoid 3-block quarantine)
+    // =========================================================================
+    function stepNumericInput(id, delta, isAmount) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const cur = parseFloat(el.value) || 0;
+      if (isAmount) {
+        el.value = Math.max(0.01, cur + delta).toFixed(2);
+        recalculateSafeFee(true);
+      } else {
+        el.value = Math.max(1, Math.round(cur + delta));
+        syncFeeVisuals();
+      }
+    }
+
+    function setPresetAmount(valStr) {
+      const el = document.getElementById('tx-shk');
+      el.value = valStr;
+      recalculateSafeFee(true);
+    }
+
+    function recalculateSafeFee(autoUpdateInputs = true) {
+      const shk = parseFloat(document.getElementById('tx-shk').value) || 0;
+      const amountAgr = Math.round(shk * 100);
+      const safeFloorAgr = shk >= 100 ? Math.max(20, Math.ceil(amountAgr * 0.001)) : 20;
+
+      if (autoUpdateInputs) {
+        const minFee = Math.max(5, Math.floor(safeFloorAgr * 0.25));
+        const initFee = Math.max(minFee + 2, safeFloorAgr);
+        const chutzpah = Math.max(Math.ceil(initFee * 1.5), initFee + 10);
+        document.getElementById('tx-min-fee').value = minFee;
+        document.getElementById('tx-initial-fee').value = initFee;
+        document.getElementById('tx-chutzpah').value = chutzpah;
+      }
+      syncFeeVisuals();
+    }
+
+    function syncFeeVisuals() {
+      const shk = parseFloat(document.getElementById('tx-shk').value) || 0;
+      const amountAgr = Math.round(shk * 100);
+      const minFee = parseInt(document.getElementById('tx-min-fee').value, 10) || 1;
+      const initFee = parseInt(document.getElementById('tx-initial-fee').value, 10) || 2;
+      const chutzpah = Math.max(initFee, parseInt(document.getElementById('tx-chutzpah').value, 10) || 10);
+
+      const badge = document.getElementById('quarantine-safety-badge');
+      const requiredSafe = shk >= 100 ? Math.ceil(amountAgr * 0.001) : 1;
+
+      if (minFee >= initFee) {
+        badge.textContent = '⚠ REQUIRE MIN_FEE < INITIAL_FEE';
+        badge.className = 'text-[var(--accent-coral)] font-bold';
+      } else if (shk >= 100 && initFee < requiredSafe) {
+        badge.textContent = `⚠ 3-BLK QUARANTINE (<${requiredSafe} AGR)`;
+        badge.className = 'text-[var(--accent-coral)] font-bold';
+      } else {
+        badge.textContent = shk >= 100 ? `✓ NO QUARANTINE (≥${requiredSafe} AGR)` : '✓ NO QUARANTINE (FAST)';
+        badge.className = 'text-[var(--accent-emerald)] font-bold';
+      }
+
+      const maxScale = Math.max(chutzpah * 1.2, 50);
+      const leftPct = Math.min(85, (minFee / maxScale) * 100);
+      const rightPct = Math.min(98, (chutzpah / maxScale) * 100);
+      const markerPct = Math.min(96, Math.max(2, (initFee / maxScale) * 100));
+      document.getElementById('fee-bar-range').style.left = `${leftPct}%`;
+      document.getElementById('fee-bar-range').style.width = `${Math.max(4, rightPct - leftPct)}%`;
+      document.getElementById('fee-bar-marker').style.left = `${markerPct}%`;
+    }
+
+    function focusSendForm() {
+      const form = document.getElementById('send-tx-form');
+      form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      document.getElementById('tx-to').focus();
+    }
+
+    // =========================================================================
+    // 6. BACKEND API CLIENT (shekeld v2.2.0) + SEAMLESS DEMO FALLBACK
+    // =========================================================================
+    async function apiFetch(path, options = {}) {
+      const baseUrl = getApiBaseUrl();
+      const token = getAuthToken();
+      const headers = Object.assign({}, options.headers || {});
+
+      if (options.method === 'POST') {
+        headers['Content-Type'] = 'application/json';
+        if (token) {
+          headers['X-Shekel-Token'] = token;
+        }
+      }
+
+      const res = await fetch(`${baseUrl}${path}`, {
+        cache: 'no-store',
+        ...options,
+        headers
+      });
+
+      if (!res.ok) {
+        const raw = await res.text().catch(() => res.statusText);
+        let msg = raw || `HTTP ${res.status}`;
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.error) msg = parsed.error;
+        } catch (_) {}
+        throw new Error(msg);
+      }
+      return res;
+    }
+
+    function setConnectionIndicator(isLive) {
+      const dot = document.getElementById('conn-dot');
+      const txt = document.getElementById('conn-status-text');
+      if (isLive) {
+        dot.className = 'w-2 h-2 bg-[var(--accent-emerald)] live-pulse';
+        txt.className = 'text-[var(--accent-emerald)] font-bold';
+        txt.textContent = 'LIVE // SHEKELD CONNECTED';
+      } else {
+        dot.className = 'w-2 h-2 bg-[var(--accent-coral)] live-pulse';
+        txt.className = 'text-[var(--accent-coral)] font-bold';
+        txt.textContent = 'OFFLINE / DEMO TELEMETRY';
+      }
+    }
+
+    function toggleDemoFallback(forceOn) {
+      demoMode = forceOn;
+      setConnectionIndicator(!demoMode);
+      if (demoMode) {
+        nodeState = Object.assign({}, demoSnapshot);
+        renderStatusUI(nodeState);
+        renderHistoryTable(demoHistory);
+        showToast('DEMO TELEMETRY', 'Autonomous network simulation enabled', 'coral');
+      }
+      closeModal('settings-modal');
+    }
+
+    async function pollNodeStatus() {
+      if (demoMode) {
+        simulateDemoTick();
+        return;
+      }
+
+      try {
+        const res = await apiFetch('/api/status');
+        const data = await res.json();
+        consecutiveFailures = 0;
+        if (lastObservedHeight !== null && data.height > lastObservedHeight) {
+          triggerRadarWave(`BLK #${data.height} MINED`);
+        }
+        lastObservedHeight = data.height;
+        nodeState = Object.assign({}, nodeState, data);
+        setConnectionIndicator(true);
+        renderStatusUI(nodeState);
+        await refreshHistory();
+      } catch (err) {
+        consecutiveFailures++;
+        if (consecutiveFailures >= 2 && !demoMode) {
+          demoMode = true;
+          nodeState = Object.assign({}, demoSnapshot);
+          setConnectionIndicator(false);
+          renderStatusUI(nodeState);
+          renderHistoryTable(demoHistory);
+        }
+      }
+    }
+
+    async function probeDaemonRecovery() {
+      if (!demoMode) return;
+      try {
+        const res = await apiFetch('/api/status');
+        const data = await res.json();
+        demoMode = false;
+        consecutiveFailures = 0;
+        lastObservedHeight = data.height;
+        nodeState = Object.assign({}, nodeState, data);
+        setConnectionIndicator(true);
+        renderStatusUI(nodeState);
+        await refreshHistory();
+        showToast('DAEMON ONLINE', 'Connected to live shekeld v2.2.0 node', 'emerald');
+      } catch (_) {}
+    }
+
+    function simulateDemoTick() {
+      nodeState.uptime_sec += 1.5;
+      nodeState.hashrate_hps = 18100 + Math.floor(Math.random() * 950);
+      nodeState.cpu_load_tenths = 105 + Math.floor(Math.random() * 45);
+      renderStatusUI(nodeState);
+    }
+
+    // POST /api/send (Strict flat JSON payload)
+    async function submitTransfer(e) {
+      e.preventDefault();
+      const toRaw = document.getElementById('tx-to').value.trim();
+      const shkNum = parseFloat(document.getElementById('tx-shk').value) || 0;
+      const shkStr = shkNum.toFixed(2);
+      let minFee = Math.max(1, parseInt(document.getElementById('tx-min-fee').value, 10) || 5);
+      let initialFee = Math.max(minFee + 1, parseInt(document.getElementById('tx-initial-fee').value, 10) || 20);
+      let chutzpah = Math.max(initialFee, parseInt(document.getElementById('tx-chutzpah').value, 10) || (initialFee + 10));
+
+      if (!toRaw || !toRaw.startsWith('SHK1')) {
+        showToast('INPUT ERROR', 'Enter a valid SHK1... recipient address', 'coral');
+        return;
+      }
+
+      const flatPayload = {
+        to: toRaw,
+        shk: shkStr,
+        initial_fee: initialFee,
+        min_fee: minFee,
+        chutzpah: chutzpah
+      };
+
+      const btn = document.getElementById('btn-submit-tx');
+      btn.disabled = true;
+
+      try {
+        if (demoMode) {
+          const amtAgr = Math.round(shkNum * 100);
+          if (amtAgr + initialFee > nodeState.validator_balance_agr) {
+            throw new Error('Insufficient vault balance (Demo)');
+          }
+          nodeState.validator_balance_agr -= (amtAgr + initialFee);
+          nodeState.tzedakah_balance_agr += Math.max(1, Math.floor(initialFee * 0.1));
+          nodeState.height += 1;
+          nodeState.finalized_blocks += 1;
+          const fakeTxId = Math.random().toString(16).slice(2, 14);
+          nodeState.tip_hash = fakeTxId + '9a4b1c2d';
+          demoHistory.unshift({
+            height: nodeState.height,
+            timestamp: new Date().toTimeString().slice(0, 8),
+            tx_id: fakeTxId,
+            tx_type: 'TRANSFER',
+            direction: 'OUT',
+            amount_agr: amtAgr,
+            fee_agr: initialFee,
+            counterparty: toRaw,
+            finality: 'FINALIZED'
+          });
+          nodeState.recent_blocks.push({
+            height: nodeState.height,
+            hash: fakeTxId,
+            validator: nodeState.validator_addr,
+            tx_count: 2,
+            score: 2700 + Math.floor(Math.random() * 500),
+            finalized: true
+          });
+          if (nodeState.recent_blocks.length > 7) nodeState.recent_blocks.shift();
+
+          renderStatusUI(nodeState);
+          renderHistoryTable(demoHistory);
+          triggerRadarWave(`TX ${shkStr} ₪`);
+          showToast('TX BROADCAST (DEMO)', `Dispatched ${shkStr} ₪ → ${resolveContactLabel(toRaw)}`, 'emerald');
+        } else {
+          const res = await apiFetch('/api/send', {
+            method: 'POST',
+            body: JSON.stringify(flatPayload)
+          });
+          const result = await res.json();
+          if (!result.ok) throw new Error(result.error || 'Transaction rejected');
+          triggerRadarWave(`TX ${shkStr} ₪`);
+          const isQrt = String(result.status || '').startsWith('QUARANTINED');
+          showToast(
+            isQrt ? 'TX QUARANTINED (3 BLK)' : 'TX ADMITTED // MEMPOOL',
+            `ID: ${String(result.tx_id || '').slice(0, 14)}.. (${result.status})`,
+            isQrt ? 'amber' : 'emerald'
+          );
+          await pollNodeStatus();
+        }
+      } catch (err) {
+        showToast('SEND FAILED', err.message, 'coral');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // POST /api/subsidy (Tzedakah +0.05 SHK = 5 AGR)
+    async function claimSubsidy() {
+      try {
+        if (demoMode) {
+          nodeState.validator_balance_agr += 5;
+          nodeState.tzedakah_balance_agr = Math.max(0, nodeState.tzedakah_balance_agr - 5);
+          demoHistory.unshift({
+            height: nodeState.height,
+            timestamp: new Date().toTimeString().slice(0, 8),
+            tx_id: Math.random().toString(16).slice(2, 14),
+            tx_type: 'SUBSIDY',
+            direction: 'SUBSIDY',
+            amount_agr: 5,
+            fee_agr: 0,
+            counterparty: 'PROTOCOL',
+            finality: 'FINALIZED'
+          });
+          renderStatusUI(nodeState);
+          renderHistoryTable(demoHistory);
+          triggerRadarWave('TZEDAKAH +0.05 ₪');
+          showToast('TZEDAKAH GRANT', 'Claimed +0.05 ₪ (5 AGR) subsidy from Tzedakah pool', 'emerald');
+          return;
+        }
+        const res = await apiFetch('/api/subsidy', { method: 'POST', body: JSON.stringify({}) });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'Subsidy unavailable');
+        triggerRadarWave('TZEDAKAH +0.05 ₪');
+        showToast('TZEDAKAH SUBMITTED', `${data.status || 'Queued in 3-block quarantine'}`, 'emerald');
+        await pollNodeStatus();
+      } catch (err) {
+        showToast('TZEDAKAH ERROR', err.message, 'coral');
+      }
+    }
+
+    // POST /api/dust (Free dust sweep 1..3 AGR)
+    async function consolidateDust() {
+      try {
+        if (demoMode) {
+          const dustGain = 2;
+          nodeState.utxo_count = Math.max(1, nodeState.utxo_count - 2);
+          demoHistory.unshift({
+            height: nodeState.height,
+            timestamp: new Date().toTimeString().slice(0, 8),
+            tx_id: Math.random().toString(16).slice(2, 14),
+            tx_type: 'DUST_CONSOLIDATION',
+            direction: 'SELF',
+            amount_agr: dustGain,
+            fee_agr: 0,
+            counterparty: nodeState.validator_addr,
+            finality: 'FINALIZED'
+          });
+          renderStatusUI(nodeState);
+          renderHistoryTable(demoHistory);
+          triggerRadarWave('DUST SWEPT');
+          showToast('DUST SWEEP // OK', 'Consolidated fragmented 1..3 AGR UTXOs at zero fee', 'amber');
+          return;
+        }
+        const res = await apiFetch('/api/dust', { method: 'POST', body: JSON.stringify({}) });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'Dust sweep failed');
+        triggerRadarWave('DUST SWEPT');
+        showToast('DUST SWEEP // OK', `Consolidated UTXO dust (${data.status || 'MEMPOOL'})`, 'amber');
+        await pollNodeStatus();
+      } catch (err) {
+        showToast('DUST ERROR', err.message, 'coral');
+      }
+    }
+
+    // GET /api/balance & GET /api/history
+    async function refreshHistory() {
+      const targetAddr = explorerAddress || nodeState.validator_addr;
+      if (!targetAddr) return;
+
+      if (demoMode) {
+        document.getElementById('explorer-active-label').textContent = resolveContactLabel(targetAddr);
+        document.getElementById('explorer-active-bal').textContent = `${formatShkFromAgr(nodeState.validator_balance_agr)} SHK`;
+        renderHistoryTable(demoHistory);
+        return;
+      }
+
+      try {
+        const [balRes, histRes] = await Promise.all([
+          apiFetch(`/api/balance?address=${encodeURIComponent(targetAddr)}`),
+          apiFetch(`/api/history?address=${encodeURIComponent(targetAddr)}&limit=50`)
+        ]);
+        const balData = await balRes.json();
+        const histData = await histRes.json();
+
+        document.getElementById('explorer-active-label').textContent = resolveContactLabel(targetAddr);
+        if (balData.ok) {
+          document.getElementById('explorer-active-bal').textContent = balData.balance_fmt || `${formatShkFromAgr(balData.balance_agr)} SHK`;
+        }
+        if (histData.ok && Array.isArray(histData.entries)) {
+          lastHistoryEntries = histData.entries;
+          renderHistoryTable(histData.entries);
+        }
+      } catch (err) {
+        if (explorerAddress) {
+          showToast('EXPLORER ERROR', err.message, 'coral');
+        }
+      }
+    }
+
+    function inspectExplorerAddress() {
+      const val = document.getElementById('explorer-addr-input').value.trim();
+      explorerAddress = val;
+      refreshHistory();
+    }
+
+    function inspectSpecificAddress(addr) {
+      document.getElementById('explorer-addr-input').value = addr;
+      explorerAddress = addr;
+      refreshHistory();
+    }
+
+    function resetExplorerToSelf() {
+      document.getElementById('explorer-addr-input').value = '';
+      explorerAddress = '';
+      refreshHistory();
+    }
+
+    function setHistoryFilter(dir) {
+      historyFilter = dir;
+      document.querySelectorAll('.hf-btn').forEach(btn => {
+        const active = btn.getAttribute('data-hf') === dir;
+        btn.className = active
+          ? 'hf-btn px-2 py-0.5 bg-[var(--accent-amber)] text-[#0c0908] font-bold cursor-pointer'
+          : 'hf-btn px-2 py-0.5 bg-[var(--bg-void)] border border-[var(--border-dim)] text-[var(--text-muted)] cursor-pointer';
+      });
+      renderHistoryTable(demoMode ? demoHistory : lastHistoryEntries);
+    }
+
+    async function fetchSeedsText() {
+      const out = document.getElementById('modal-seeds-output');
+      try {
+        if (demoMode) {
+          out.textContent = `PEER=127.0.0.1:6131\nPEER=198.51.100.42:6130\nRELAY=203.0.113.10:6145`;
+          return;
+        }
+        const res = await apiFetch('/api/seeds');
+        const txt = await res.text();
+        out.textContent = txt || '# No seeds returned';
+      } catch (err) {
+        out.textContent = `# Error fetching /api/seeds: ${err.message}`;
+      }
+    }
+
+    // =========================================================================
+    // 7. UI RENDERERS FOR ALL BENTO MODULES
+    // =========================================================================
+    function renderStatusUI(s) {
+      document.getElementById('hdr-net-id').textContent = s.network_id || 'shekel-mainnet';
+      document.getElementById('hdr-height').textContent = s.height ?? 0;
+      const shkBal = formatShkFromAgr(s.validator_balance_agr);
+      document.getElementById('hdr-balance').textContent = hideBalance ? '••••••' : shkBal;
+      document.getElementById('hdr-tzedakah').textContent = formatShkFromAgr(s.tzedakah_balance_agr);
+      document.getElementById('hdr-minyan').textContent = `${s.minyan_connected ?? 1}/${s.minyan_size ?? 2}`;
+      const supplyEl = document.getElementById('hdr-supply');
+      if (supplyEl) {
+        supplyEl.textContent = Math.round((s.circulating_supply_agr || 0) / 100).toLocaleString('en-US');
+      }
+
+      const shabbatEl = document.getElementById('hdr-shabbat-badge');
+      if (s.shabbat_active) {
+        shabbatEl.textContent = `SHABBAT: FROZEN (${s.shabbat_mode})`;
+        shabbatEl.className = 'hidden sm:inline text-[var(--accent-coral)] font-bold';
+      } else {
+        shabbatEl.textContent = `SHABBAT: ${(s.shabbat_mode || 'fast').toUpperCase()}`;
+        shabbatEl.className = 'hidden sm:inline text-[var(--accent-emerald)]';
+      }
+
+      // Module 01: Wallet
+      document.getElementById('wallet-utxo-badge').textContent = `UTXO: ${s.utxo_count ?? 0}`;
+      document.getElementById('wallet-balance-shk').textContent = hideBalance ? '•••••• ₪' : `${shkBal} ₪`;
+      document.getElementById('wallet-balance-agr').textContent = hideBalance ? '(••• AGR)' : `(${Number(s.validator_balance_agr || 0).toLocaleString('en-US')} AGR)`;
+      document.getElementById('wallet-source').textContent = (s.wallet_source || '').replace('wallet:', '');
+      document.getElementById('wallet-addr-display').textContent = s.validator_addr || '—';
+
+      // Module 02: Live Directory Tree + Peers & Network Telemetry
+      const totalChainBlks = (s.height ?? 0) + 1;
+      document.getElementById('tree-blocks').textContent = `${totalChainBlks} BLK`;
+      document.getElementById('tree-utxos').textContent = `${s.utxo_count ?? 0} UTXO`;
+      document.getElementById('tree-minyan').textContent = `${s.minyan_connected ?? 1}/${s.minyan_size ?? 2}`;
+      document.getElementById('tele-seeds').textContent = `${s.known_seed_peers ?? 0} SEEDS`;
+
+      const quorumMet = (s.minyan_connected ?? 1) >= (s.minyan_size ?? 2);
+      const qPill = document.getElementById('radar-quorum-pill');
+      qPill.textContent = quorumMet ? 'QUORUM READY' : 'AWAITING PEERS';
+      qPill.className = quorumMet
+        ? 'px-1.5 py-0.5 bg-[#122019] border border-[var(--accent-emerald)]/40 text-[var(--accent-emerald)] font-bold'
+        : 'px-1.5 py-0.5 bg-[#241812] border border-[var(--accent-amber)]/40 text-[var(--accent-amber)] font-bold';
+
+      const peers = Array.isArray(s.peers) ? s.peers : [];
+      document.getElementById('radar-peer-count').textContent = `${peers.length} DIRECT`;
+      document.getElementById('peers-telemetry-list').innerHTML = peers.length
+        ? peers.map(p => `
+          <div class="bg-[var(--bg-card-inner)] border border-[var(--border-dim)] px-2 py-1.5 flex items-center justify-between gap-1">
+            <div class="truncate">
+              <div class="text-[var(--text-main)] font-bold truncate">${escHtml(resolveContactLabel(p.addr))}</div>
+              <div class="text-[9px] text-[var(--text-muted)] truncate">${escHtml(p.endpoint)}</div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-[var(--accent-emerald)] font-bold">${Number(p.rtt_ms || 0)}ms</div>
+              <div class="text-[9px] text-[var(--accent-amber)]">SC:${Number(p.score || 0)}</div>
+            </div>
+          </div>
+        `).join('')
+        : `<div class="text-[var(--text-muted)] py-2">${s.relay_connected ? 'Connected via CGNAT Relay mesh' : 'Scanning seeds & mesh for peers...'}</div>`;
+
+      document.getElementById('tele-stun').textContent = s.stun_addr || 'Not probed';
+      document.getElementById('tele-relay').textContent = s.relay_connected
+        ? `SYNCED (${s.relay_peers ?? 0} NODES)`
+        : (s.relay_peer ? `RETRY (${s.relay_peer})` : 'DIRECT P2P');
+      document.getElementById('tele-storage').textContent = s.storage_mode || 'append_log+snapshot';
+      document.getElementById('radar-tip-hash').textContent = `TIP: ${(s.tip_hash || '—').slice(0, 14)}... • DRAG TO ORBIT 3D`;
+      document.getElementById('radar-finalized').textContent = `${s.finalized_blocks ?? 0}/${totalChainBlks}`;
+      document.getElementById('radar-diff').textContent = `${s.difficulty_bits ?? 6} bits`;
+      document.getElementById('modal-invite-code').textContent = s.invite_code || '—';
+
+      // Module 03: Protocol Pipeline
+      document.getElementById('pipe-mempool-stat').textContent = `MEMPOOL: ${s.mempool_count ?? 0}`;
+      document.getElementById('pipe-quarantine-stat').textContent = `QUARANTINE: ${s.quarantine_count ?? 0}`;
+      document.getElementById('pipe-val-0').textContent = `${s.utxo_count ?? 0} UTXOs`;
+      document.getElementById('pipe-val-2').textContent = `${s.mempool_count ?? 0} tx / ${s.quarantine_count ?? 0} qrt`;
+      document.getElementById('pipe-val-4').textContent = `${s.minyan_connected ?? 1}/${s.minyan_size ?? 2} QUORUM`;
+
+      const mp = Array.isArray(s.mempool) ? s.mempool : [];
+      if (mp.length > 0) {
+        const topTx = mp[0];
+        document.getElementById('pipe-val-1').textContent = `bid: ${topTx.initial_fee_bid} AGR`;
+        document.getElementById('mempool-preview-item').textContent = `${(topTx.tx_id || '').slice(0, 12)} • ${topTx.tx_type} (${topTx.initial_fee_bid}/${topTx.chutzpah_ceiling} AGR)`;
+      } else {
+        document.getElementById('mempool-preview-item').textContent = s.quarantine_count > 0
+          ? `${s.quarantine_count} tx in 3-block quarantine`
+          : 'IDLE • Mempool queue empty';
+      }
+
+      // Module 04: Radial Tick Gauge & Subsystem Metrics
+      const ratio = totalChainBlks > 0 ? Math.min(1, (s.finalized_blocks || 0) / totalChainBlks) : 1;
+      renderRadialTickGauge(ratio);
+      document.getElementById('gauge-pct-value').textContent = `${(ratio * 100).toFixed(1)}%`;
+      document.getElementById('gauge-sub-value').textContent = `${s.finalized_blocks ?? 0} / ${totalChainBlks} BLK`;
+
+      document.getElementById('vit-mined').textContent = s.blocks_mined ?? 0;
+      document.getElementById('vit-hashrate').textContent = `${Number(s.hashrate_hps || 0).toLocaleString('en-US')} H/s`;
+      const cpuPct = ((s.cpu_load_tenths || 0) / 10).toFixed(1);
+      document.getElementById('vit-cpu-text').textContent = `${cpuPct}%`;
+      document.getElementById('vit-cpu-bar').style.width = `${Math.max(2, Math.min(100, parseFloat(cpuPct)))}%`;
+
+      const qPct = Math.min(100, Math.round(((s.minyan_connected || 1) / Math.max(1, s.minyan_size || 1)) * 100));
+      document.getElementById('vit-quorum-text').textContent = `${qPct}%`;
+      document.getElementById('vit-quorum-bar').style.width = `${qPct}%`;
+
+      const seedCnt = s.known_seed_peers ?? 0;
+      document.getElementById('vit-seeds-text').textContent = `${seedCnt}`;
+      document.getElementById('vit-seeds-bar').style.width = `${Math.min(100, Math.max(6, seedCnt * 12))}%`;
+
+      document.getElementById('vit-uptime').textContent = formatUptime(s.uptime_sec);
+      document.getElementById('vit-shabbat').textContent = s.shabbat_active ? 'FROZEN' : (s.shabbat_mode || 'fast').toUpperCase();
+
+      // Module 05: Combo Chart & Recent Blocks (recent_blocks from daemon comes newest-first -> sort ascending for timeline)
+      const orderedBlocks = [...(s.recent_blocks || [])].sort((a, b) => (a.height || 0) - (b.height || 0));
+      renderBlocksComboChart(orderedBlocks);
+
+      // Bottom Marquee Ticker
+      updateMarqueeTicker(s);
+    }
+
+    function renderRadialTickGauge(ratio) {
+      const svg = document.getElementById('radial-tick-gauge');
+      if (!svg) return;
+      const totalTicks = 48;
+      const activeTicks = Math.round(ratio * totalTicks);
+      const cx = 80, cy = 80;
+      let markup = `
+        <circle cx="${cx}" cy="${cy}" r="73" fill="none" stroke="#2c1e18" stroke-width="0.8" />
+        <circle cx="${cx}" cy="${cy}" r="50" fill="none" stroke="#241914" stroke-width="1" stroke-dasharray="2 3" />
+      `;
+
+      for (let i = 0; i < totalTicks; i++) {
+        const angle = (-90 + (i * 360) / totalTicks) * (Math.PI / 180);
+        const isMajor = i % 4 === 0;
+        const r1 = isMajor ? 55 : 59;
+        const r2 = 68;
+        const x1 = cx + Math.cos(angle) * r1;
+        const y1 = cy + Math.sin(angle) * r1;
+        const x2 = cx + Math.cos(angle) * r2;
+        const y2 = cy + Math.sin(angle) * r2;
+
+        const isLit = i < activeTicks;
+        const stroke = isLit ? (i > totalTicks * 0.78 ? '#34d399' : '#e5b54c') : '#2e2019';
+        const width = isMajor ? 2.3 : 1.3;
+        markup += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${stroke}" stroke-width="${width}" />`;
+      }
+      svg.innerHTML = markup;
+    }
+
+    function renderBlocksComboChart(blocks) {
+      const svg = document.getElementById('blocks-combo-chart');
+      const strip = document.getElementById('recent-blocks-strip');
+      if (!svg) return;
+      if (!blocks.length) {
+        svg.innerHTML = `<text x="160" y="62" text-anchor="middle" fill="#967768" font-family="JetBrains Mono" font-size="10">Awaiting block telemetry...</text>`;
+        if (strip) strip.innerHTML = '';
+        return;
+      }
+
+      const slice = blocks.slice(-7);
+      const maxTx = Math.max(5, ...slice.map(b => b.tx_count || 1));
+      const maxScore = Math.max(2500, ...slice.map(b => b.score || 1000));
+      const slotW = 300 / slice.length;
+
+      let bars = '';
+      let stepPoints = [];
+
+      slice.forEach((b, idx) => {
+        const xCenter = 16 + idx * slotW + slotW * 0.5;
+        const barW = Math.min(22, slotW * 0.52);
+        const barH = Math.max(8, ((b.tx_count || 1) / maxTx) * 76);
+        const barY = 96 - barH;
+        const scoreY = 96 - Math.max(10, ((b.score || 1000) / maxScore) * 82);
+
+        stepPoints.push({ x: xCenter, y: scoreY, blk: b });
+
+        const fill = b.finalized ? '#e88772' : '#e5b54c';
+        bars += `
+          <rect x="${(xCenter - barW / 2).toFixed(1)}" y="${barY.toFixed(1)}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}"
+                fill="${fill}" fill-opacity="0.76" stroke="${fill}" stroke-width="0.9" class="cursor-pointer hover:fill-opacity-100"
+                onmouseenter="document.getElementById('chart-hover-info').textContent='BLK #${Number(b.height)} (${Number(b.tx_count)} TX)'; document.getElementById('chart-hover-metric').textContent='SCORE: ${Number(b.score)}';" />
+          <text x="${xCenter.toFixed(1)}" y="109" text-anchor="middle" fill="#967a6c" font-family="JetBrains Mono" font-size="8">#${Number(b.height)}</text>
+        `;
+      });
+
+      let pathD = '';
+      stepPoints.forEach((pt, idx) => {
+        if (idx === 0) {
+          pathD += `M ${pt.x.toFixed(1)} ${pt.y.toFixed(1)} `;
+        } else {
+          const midX = ((stepPoints[idx - 1].x + pt.x) / 2).toFixed(1);
+          pathD += `L ${midX} ${stepPoints[idx - 1].y.toFixed(1)} L ${midX} ${pt.y.toFixed(1)} L ${pt.x.toFixed(1)} ${pt.y.toFixed(1)} `;
+        }
+      });
+
+      const dots = stepPoints.map(pt => `
+        <circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="2.8" fill="#090605" stroke="#e5b54c" stroke-width="1.6" />
+      `).join('');
+
+      svg.innerHTML = `
+        <line x1="8" y1="24" x2="312" y2="24" stroke="#281c16" stroke-dasharray="2 2" stroke-width="0.8" />
+        <line x1="8" y1="60" x2="312" y2="60" stroke="#281c16" stroke-dasharray="2 2" stroke-width="0.8" />
+        <line x1="8" y1="96" x2="312" y2="96" stroke="#3d2a20" stroke-width="1" />
+        ${bars}
+        <path d="${pathD}" fill="none" stroke="#e5b54c" stroke-width="1.7" />
+        ${dots}
+      `;
+
+      const newest = slice[slice.length - 1];
+      if (newest) {
+        document.getElementById('chart-hover-metric').textContent = `SCORE: ${newest.score}`;
+      }
+
+      if (strip) {
+        strip.innerHTML = slice.slice(-3).reverse().map(b => `
+          <div class="tactical-subpanel px-2 py-1.5">
+            <div class="flex justify-between">
+              <span class="font-bold text-[var(--accent-amber)]">#${Number(b.height)}</span>
+              <span class="${b.finalized ? 'text-[var(--accent-emerald)]' : 'text-[var(--accent-coral)]'} text-[9px] font-bold">${b.finalized ? 'FINAL' : 'TENTATIVE'}</span>
+            </div>
+            <div class="text-[9px] text-[var(--text-muted)] truncate mt-0.5">${escHtml((b.hash || '').slice(0, 10))}..</div>
+          </div>
+        `).join('');
+      }
+    }
+
+    function renderHistoryTable(entries) {
+      lastHistoryEntries = entries || [];
+      const tbody = document.getElementById('history-table-body');
+      if (!tbody) return;
+
+      const filtered = lastHistoryEntries.filter(item => {
+        const d = (item.direction || '').toUpperCase();
+        if (historyFilter === 'ALL') return true;
+        if (historyFilter === 'IN') return d === 'IN' || d === 'REWARD' || d === 'SUBSIDY' || d === 'MAASER';
+        if (historyFilter === 'REWARD') return d === 'REWARD' || d === 'SUBSIDY' || d === 'MAASER';
+        return d === historyFilter;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-[var(--text-muted)]">No ledger entries recorded for this address yet</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(e => {
+        const dir = (e.direction || '').toUpperCase();
+        const isPositive = dir === 'IN' || dir === 'REWARD' || dir === 'SUBSIDY' || dir === 'MAASER';
+        const isSelf = dir === 'SELF';
+
+        let dirBadge = `<span class="text-[var(--accent-coral)] font-bold">OUT ↑</span>`;
+        if (dir === 'REWARD') {
+          dirBadge = `<span class="text-[var(--accent-amber)] font-bold">MINED ★</span>`;
+        } else if (dir === 'SUBSIDY' || dir === 'MAASER') {
+          dirBadge = `<span class="text-[var(--accent-emerald)] font-bold">${escHtml(dir)} ✦</span>`;
+        } else if (dir === 'IN') {
+          dirBadge = `<span class="text-[var(--accent-emerald)] font-bold">IN ↓</span>`;
+        } else if (isSelf) {
+          dirBadge = `<span class="text-[var(--accent-amber)] font-bold">SELF ⟳</span>`;
+        }
+
+        const amtPrefix = isSelf ? '' : (isPositive ? '+' : '-');
+        const amtColor = isSelf
+          ? 'text-[var(--accent-amber)]'
+          : (isPositive ? 'text-[var(--accent-emerald)]' : 'text-[var(--text-main)]');
+        const isFinal = (e.finality || '').toUpperCase() === 'FINALIZED';
+
         return `
-          <tr class="hover:bg-surface/60 transition-colors">
-            <td class="py-2.5 text-slate-300">#${e.height}</td>
-            <td class="py-2.5"><span class="px-2 py-0.5 rounded-full text-[11px] bg-surface border border-border text-amber-200">${esc(e.direction)}</span></td>
-            <td class="py-2.5 text-slate-400">${esc(e.tx_type)}</td>
-            <td class="py-2.5 font-semibold money-val ${amtCls}">${prefix}${fmtShk(e.amount_agr)}</td>
-            <td class="py-2.5 text-slate-400">${e.fee_agr} AGR</td>
-            <td class="py-2.5 font-mono text-slate-400">${esc(e.counterparty)}</td>
-            <td class="py-2.5 text-right"><span class="text-[11px] ${e.finality === 'FINALIZED' ? 'text-emerald-300' : 'text-amber-300'}">${esc(e.finality)}</span></td>
-          </tr>`;
+          <tr class="hover:bg-[var(--bg-card-inner)] transition">
+            <td class="py-1.5 px-2.5 text-[var(--accent-amber)] font-bold">#${escHtml(e.height ?? '—')}</td>
+            <td class="py-1.5 px-2.5 text-[var(--text-muted)]" title="${escHtml(e.tx_id || '')}">${escHtml((e.tx_id || '').slice(0, 10))}..</td>
+            <td class="py-1.5 px-2.5">${dirBadge} <span class="text-[var(--text-muted)]">${escHtml(e.tx_type || 'TX')}</span></td>
+            <td class="py-1.5 px-2.5 text-[var(--text-main)] truncate max-w-[175px]" title="${escHtml(e.counterparty || '')}">${escHtml(resolveContactLabel(e.counterparty))}</td>
+            <td class="py-1.5 px-2.5 text-right font-bold ${amtColor}">${amtPrefix}${formatShkFromAgr(e.amount_agr)} ₪</td>
+            <td class="py-1.5 px-2.5 text-right text-[var(--text-muted)]">${Number(e.fee_agr ?? 0)} AGR</td>
+            <td class="py-1.5 px-2.5 text-right">
+              <span class="px-1.5 py-0.5 text-[9px] font-bold ${isFinal ? 'bg-[#182820] text-[var(--accent-emerald)] border border-[var(--accent-emerald)]/40' : 'bg-[#281b14] text-[var(--accent-amber)] border border-[var(--accent-amber)]/40'}">
+                ${escHtml(e.finality || 'CONFIRMED')}
+              </span>
+            </td>
+          </tr>
+        `;
       }).join('');
     }
 
-    function ensureToken() {
-      if (!state.token) {
-        openModal('tokenModal');
-        toast('Enter your daemon X-Shekel-Token first', 'error');
-        return false;
+    function exportHistoryCSV() {
+      if (!lastHistoryEntries.length) {
+        showToast('CSV EXPORT', 'No ledger entries available to export', 'coral');
+        return;
       }
-      return true;
+      const headers = ['height', 'timestamp', 'tx_id', 'tx_type', 'direction', 'amount_agr', 'fee_agr', 'counterparty', 'finality'];
+      const rows = [headers.join(',')].concat(
+        lastHistoryEntries.map(r => headers.map(h => `"${String(r[h] ?? '').replace(/"/g, '""')}"`).join(','))
+      );
+      const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `shekelchain-ledger-h${nodeState.height}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('CSV EXPORTED', `Saved ${lastHistoryEntries.length} ledger records`, 'emerald');
     }
 
-    async function submitSendForm(source) {
-      if (!ensureToken()) return;
-      const to = document.getElementById(source === 'modal' ? 'modalSendTo' : 'inlineSendTo').value.trim();
-      const shk = document.getElementById(source === 'modal' ? 'modalSendShk' : 'inlineSendShk').value.trim();
-      const initial_fee = Number(document.getElementById(source === 'modal' ? 'modalSendInitFee' : 'inlineSendInitFee').value || 20);
-      const min_fee = source === 'inline' ? Number(document.getElementById('inlineSendMinFee').value || 5) : Math.min(5, Math.max(1, initial_fee - 1));
-      const chutzpah = source === 'inline' ? Number(document.getElementById('inlineSendChutzpah').value || Math.max(30, initial_fee + 10)) : Math.max(30, initial_fee + 10);
+    const stageDescriptions = [
+      '01. WALLET: Signs unspent UTXOs locally using Ed25519 keys from shekel_wallet.key without exposing private seed material.',
+      '02. REVERSE FEE AUCTION: Validators compete by signing CounterOffers below initial_fee down toward min_fee; full-price blocks are rejected.',
+      '03. MEMPOOL / QUARANTINE: Transfers >=100 SHK with initial_fee >=0.1% enter the fast lane directly; zero/low-fee claims clear a 3-block quarantine.',
+      '04. GEMATRIA (MOD 18 CHAI): Enforces BLAKE3 difficulty bits plus the Chai divisibility-by-18 byte-sum invariant.',
+      '05. MINYAN BFT: Ed25519 validator quorum votes finalize blocks deterministically and prevent deep chain reorganizations.',
+      '06. MAASER 10% TITHE: Routes 10% of settled transaction fees into the protocol Tzedakah Reserve for newcomer micro-grants.'
+    ];
 
-      try {
-        const res = await fetch(apiUrl('/api/send'), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-Shekel-Token': state.token },
-          body: JSON.stringify({ to, shk, initial_fee, min_fee, chutzpah })
-        });
-        const d = await res.json();
-        if (!res.ok || !d.ok) throw new Error(d.error || 'Transaction rejected');
-        toast(`Submitted tx ${String(d.tx_id).slice(0, 12)}.. (${d.status})`, 'success');
-        pushLog(`tx submitted: ${d.tx_id} -> ${to} (${shk} SHK)`);
-        if (source === 'modal') closeModal('sendModal');
-        refreshStatus();
-      } catch (err) {
-        toast(err.message, 'error');
+    function inspectPipelineStage(idx) {
+      activePipelineStage = idx;
+      const descEl = document.getElementById('pipeline-stage-desc');
+      if (descEl) {
+        descEl.textContent = stageDescriptions[idx] || '';
       }
-    }
-
-    async function claimSubsidy() {
-      if (!ensureToken()) return;
-      try {
-        const res = await fetch(apiUrl('/api/subsidy'), {
-          method: 'POST',
-          headers: { 'X-Shekel-Token': state.token }
-        });
-        const d = await res.json();
-        if (!res.ok || !d.ok) throw new Error(d.error || 'Subsidy claim rejected');
-        toast(`Subsidy queued (3-block quarantine): ${String(d.tx_id).slice(0, 12)}..`, 'success');
-        refreshStatus();
-      } catch (err) {
-        toast(err.message, 'error');
+      for (let i = 0; i < 6; i++) {
+        const box = document.getElementById(`pipe-box-${i}`);
+        if (box) {
+          box.setAttribute('fill', i === idx ? '#261913' : '#18110e');
+        }
       }
     }
 
-    async function consolidateDust() {
-      if (!ensureToken()) return;
-      try {
-        const res = await fetch(apiUrl('/api/dust'), {
-          method: 'POST',
-          headers: { 'X-Shekel-Token': state.token }
-        });
-        const d = await res.json();
-        if (!res.ok || !d.ok) throw new Error(d.error || 'Dust consolidation rejected');
-        toast(`Dust consolidated: ${String(d.tx_id).slice(0, 12)}..`, 'success');
-        refreshStatus();
-      } catch (err) {
-        toast(err.message, 'error');
-      }
+    function updateMarqueeTicker(s) {
+      const track = document.getElementById('marquee-track');
+      if (!track) return;
+      const tip = escHtml((s.tip_hash || '0000000000').slice(0, 12));
+      const supply = formatShkFromAgr(s.circulating_supply_agr);
+      const tzedakah = formatShkFromAgr(s.tzedakah_balance_agr);
+      const segment = `
+        <div class="flex items-center gap-6 pr-6">
+          <span><strong class="text-[var(--accent-emerald)]">●</strong> net:<strong class="text-[var(--text-main)]">${escHtml(s.network_id || 'shekel-mainnet')}</strong></span>
+          <span><strong class="text-[var(--accent-amber)]">●</strong> tip:<strong class="text-[var(--accent-amber)]">${tip}..</strong></span>
+          <span><strong class="text-[var(--accent-emerald)]">●</strong> gematria_mod_18:<strong class="text-[var(--accent-emerald)]">OK (חי)</strong></span>
+          <span><strong class="text-[var(--accent-coral)]">●</strong> supply:<strong class="text-[var(--text-main)]">${supply} ₪</strong></span>
+          <span><strong class="text-[var(--accent-amber)]">●</strong> tzedakah_pool:<strong class="text-[var(--accent-coral)]">${tzedakah} ₪</strong></span>
+          <span><strong class="text-[var(--accent-emerald)]">●</strong> minyan_bft:<strong class="text-[var(--text-main)]">${Number(s.minyan_connected ?? 1)}/${Number(s.minyan_size ?? 2)} QUORUM</strong></span>
+          <span><strong class="text-[var(--accent-amber)]">●</strong> seeds:<strong class="text-[var(--text-main)]">${Number(s.known_seed_peers ?? 0)} KNOWN</strong></span>
+        </div>
+      `;
+      track.innerHTML = segment + segment;
     }
 
-    document.addEventListener('keydown', e => {
-      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-      if (e.key === '1') switchTab('overview');
-      else if (e.key === '2') switchTab('ledger');
-      else if (e.key === '3') switchTab('wallet');
-      else if (e.key === '4') switchTab('network');
-      else if (e.key === 'p' || e.key === 'P') togglePrivacy();
-      else if (e.key === 's' || e.key === 'S') openModal('sendModal');
-      else if (e.key === '?') openModal('helpModal');
-      else if (e.key === 'Escape') ['sendModal', 'tokenModal', 'helpModal'].forEach(closeModal);
+    // =========================================================================
+    // 8. MODALS OPEN / CLOSE & CONFIG PERSISTENCE
+    // =========================================================================
+    function openSettingsModal() {
+      document.getElementById('cfg-base-url').value = getApiBaseUrl();
+      document.getElementById('cfg-token').value = getAuthToken();
+      const m = document.getElementById('settings-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function saveConnectionConfig() {
+      const urlVal = document.getElementById('cfg-base-url').value.trim();
+      const tokVal = document.getElementById('cfg-token').value.trim();
+      localStorage.setItem(STORAGE_KEYS.BASE_URL, urlVal);
+      if (tokVal) {
+        localStorage.setItem(STORAGE_KEYS.TOKEN, tokVal);
+        sessionStorage.setItem(STORAGE_KEYS.TOKEN, tokVal);
+      }
+      demoMode = false;
+      consecutiveFailures = 0;
+      closeModal('settings-modal');
+      showToast('CONFIG SAVED', 'Probing connection to shekeld daemon...', 'amber');
+      pollNodeStatus();
+    }
+
+    function openContactsModal() {
+      renderContactsModalList();
+      const m = document.getElementById('contacts-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function openSeedsModal() {
+      fetchSeedsText();
+      const m = document.getElementById('seeds-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const m = document.getElementById(id);
+      if (!m) return;
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    // =========================================================================
+    // 9. 60FPS 3D PARTICLE RADAR, CONSTELLATION & MAGEN DAVID CORE (CANVAS)
+    // =========================================================================
+    const radarCanvas = document.getElementById('radar-canvas');
+    const rCtx = radarCanvas.getContext('2d');
+    const radarContainer = document.getElementById('radar-container');
+
+    let radarRotY = 0.35;
+    let radarRotX = 0.22;
+    let isDraggingRadar = false;
+    let lastRadarMouse = { x: 0, y: 0 };
+    let radarWaves = [];
+
+    const cloudParticles = Array.from({ length: 165 }, (_, i) => {
+      const phi = Math.acos(1 - (2 * (i + 0.5)) / 165);
+      const theta = Math.PI * (1 + Math.sqrt(5)) * i;
+      const r = 0.32 + (i % 8) * 0.082;
+      return {
+        x: r * Math.sin(phi) * Math.cos(theta),
+        y: r * Math.sin(phi) * Math.sin(theta),
+        z: r * Math.cos(phi),
+        isCoral: i % 3 === 0,
+        size: i % 11 === 0 ? 2.5 : 1.35
+      };
     });
 
-    updateTokenIndicator();
-    refreshStatus();
-    setInterval(refreshStatus, 1800);
+    function triggerRadarWave(label = 'PING') {
+      radarWaves.push({ radius: 12, alpha: 1.0, label });
+    }
+
+    function resizeRadarCanvas() {
+      const rect = radarContainer.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      radarCanvas.width = rect.width * dpr;
+      radarCanvas.height = rect.height * dpr;
+      rCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    radarContainer.addEventListener('mousedown', e => {
+      isDraggingRadar = true;
+      lastRadarMouse = { x: e.clientX, y: e.clientY };
+    });
+
+    window.addEventListener('mousemove', e => {
+      if (!isDraggingRadar) return;
+      const dx = e.clientX - lastRadarMouse.x;
+      const dy = e.clientY - lastRadarMouse.y;
+      radarRotY += dx * 0.008;
+      radarRotX = Math.max(-0.85, Math.min(0.85, radarRotX + dy * 0.006));
+      lastRadarMouse = { x: e.clientX, y: e.clientY };
+    });
+
+    window.addEventListener('mouseup', () => {
+      isDraggingRadar = false;
+    });
+
+    function project3D(x, y, z, cx, cy, scale) {
+      const cosY = Math.cos(radarRotY);
+      const sinY = Math.sin(radarRotY);
+      const x1 = x * cosY - z * sinY;
+      const z1 = z * cosY + x * sinY;
+
+      const cosX = Math.cos(radarRotX);
+      const sinX = Math.sin(radarRotX);
+      const y2 = y * cosX - z1 * sinX;
+      const z2 = z1 * cosX + y * sinX;
+
+      const fov = 2.6;
+      const perspective = fov / (fov + z2);
+      return {
+        px: cx + x1 * scale * perspective,
+        py: cy + y2 * scale * perspective,
+        depth: z2,
+        scale: perspective
+      };
+    }
+
+    function renderRadarLoop(now) {
+      const w = radarContainer.clientWidth;
+      const h = radarContainer.clientHeight;
+      const cx = w * 0.51;
+      const cy = h * 0.51;
+      const maxR = Math.min(w, h) * 0.44;
+      const t = now * 0.001;
+
+      if (!isDraggingRadar) {
+        radarRotY += 0.0034;
+      }
+
+      const azmDeg = Math.round(((radarRotY * 180) / Math.PI) % 360 + 360) % 360;
+      const elvDeg = Math.round((radarRotX * 180) / Math.PI);
+      const azmEl = document.getElementById('radar-azimuth');
+      if (azmEl) {
+        azmEl.textContent = `AZM: ${String(azmDeg).padStart(3, '0')}° // ELV: ${elvDeg >= 0 ? '+' : ''}${elvDeg}°`;
+      }
+
+      rCtx.clearRect(0, 0, w, h);
+
+      // 1. Tactical Concentric Radar Rings + Fine Degree Scale
+      [0.24, 0.48, 0.74, 0.98].forEach((mult, idx) => {
+        const r = maxR * mult;
+        rCtx.save();
+        rCtx.beginPath();
+        rCtx.strokeStyle = idx === 3 ? '#5e4030' : '#33221a';
+        rCtx.lineWidth = idx === 3 ? 1.3 : 0.85;
+        if (idx === 1 || idx === 2) rCtx.setLineDash([3, 4]);
+        rCtx.arc(cx, cy, r, 0, Math.PI * 2);
+        rCtx.stroke();
+        rCtx.restore();
+
+        if (idx === 3) {
+          for (let deg = 0; deg < 360; deg += 5) {
+            const rad = (deg * Math.PI) / 180;
+            const inner = r - (deg % 30 === 0 ? 8 : deg % 15 === 0 ? 5 : 2.5);
+            rCtx.beginPath();
+            rCtx.moveTo(cx + Math.cos(rad) * inner, cy + Math.sin(rad) * inner);
+            rCtx.lineTo(cx + Math.cos(rad) * r, cy + Math.sin(rad) * r);
+            rCtx.strokeStyle = deg % 90 === 0 ? '#e5b54c' : deg % 30 === 0 ? '#e88772' : '#4a3327';
+            rCtx.lineWidth = deg % 90 === 0 ? 1.5 : 0.75;
+            rCtx.stroke();
+          }
+        }
+      });
+
+      // Crosshair Reticle Lines
+      rCtx.strokeStyle = 'rgba(94, 64, 48, 0.5)';
+      rCtx.lineWidth = 0.85;
+      rCtx.beginPath();
+      rCtx.moveTo(cx - maxR, cy);
+      rCtx.lineTo(cx + maxR, cy);
+      rCtx.moveTo(cx, cy - maxR);
+      rCtx.lineTo(cx, cy + maxR);
+      rCtx.stroke();
+
+      // 2. Rotating 3D Magen David (Hexagram) Sacred Core
+      const hexR = 0.25;
+      const tri1 = [0, 1, 2].map(k => {
+        const a = (k * 2 * Math.PI) / 3 - Math.PI / 2;
+        return project3D(Math.cos(a) * hexR, Math.sin(a) * hexR, 0.05, cx, cy, maxR);
+      });
+      const tri2 = [0, 1, 2].map(k => {
+        const a = (k * 2 * Math.PI) / 3 + Math.PI / 2;
+        return project3D(Math.cos(a) * hexR, Math.sin(a) * hexR, -0.05, cx, cy, maxR);
+      });
+
+      [tri1, tri2].forEach((tri, idx) => {
+        rCtx.beginPath();
+        rCtx.moveTo(tri[0].px, tri[0].py);
+        rCtx.lineTo(tri[1].px, tri[1].py);
+        rCtx.lineTo(tri[2].px, tri[2].py);
+        rCtx.closePath();
+        rCtx.strokeStyle = idx === 0 ? 'rgba(229, 181, 76, 0.75)' : 'rgba(232, 135, 114, 0.65)';
+        rCtx.lineWidth = 1.4;
+        rCtx.stroke();
+      });
+
+      // 3. Project 3D Particle Cloud & Constellation Edges
+      const projected = cloudParticles.map(p => ({
+        ...project3D(p.x, p.y, p.z, cx, cy, maxR),
+        isCoral: p.isCoral,
+        size: p.size
+      }));
+
+      rCtx.lineWidth = 0.7;
+      for (let i = 0; i < projected.length; i += 2) {
+        const a = projected[i];
+        for (let j = i + 1; j < projected.length; j += 3) {
+          const b = projected[j];
+          const d = Math.hypot(a.px - b.px, a.py - b.py);
+          if (d < 48) {
+            rCtx.beginPath();
+            rCtx.moveTo(a.px, a.py);
+            rCtx.lineTo(b.px, b.py);
+            rCtx.strokeStyle = a.isCoral ? 'rgba(232, 135, 114, 0.25)' : 'rgba(229, 181, 76, 0.25)';
+            rCtx.stroke();
+          }
+        }
+      }
+
+      projected.sort((a, b) => b.depth - a.depth).forEach(pt => {
+        const alpha = Math.max(0.22, Math.min(0.98, 0.68 - pt.depth * 0.45));
+        rCtx.beginPath();
+        rCtx.arc(pt.px, pt.py, pt.size * pt.scale, 0, Math.PI * 2);
+        rCtx.fillStyle = pt.isCoral ? `rgba(232, 135, 114, ${alpha})` : `rgba(229, 181, 76, ${alpha})`;
+        rCtx.fill();
+      });
+
+      // 4. Radar Sweep Beam
+      const sweepAngle = t * 1.2;
+      rCtx.save();
+      rCtx.beginPath();
+      rCtx.moveTo(cx, cy);
+      rCtx.arc(cx, cy, maxR, sweepAngle - 0.38, sweepAngle);
+      rCtx.closePath();
+      const grad = rCtx.createRadialGradient(cx, cy, 4, cx, cy, maxR);
+      grad.addColorStop(0, 'rgba(229, 181, 76, 0.03)');
+      grad.addColorStop(1, 'rgba(229, 181, 76, 0.19)');
+      rCtx.fillStyle = grad;
+      rCtx.fill();
+      rCtx.restore();
+
+      // 5. Expanding Shockwaves
+      for (let i = radarWaves.length - 1; i >= 0; i--) {
+        const wave = radarWaves[i];
+        wave.radius += 2.7;
+        wave.alpha *= 0.965;
+        rCtx.beginPath();
+        rCtx.arc(cx, cy, wave.radius, 0, Math.PI * 2);
+        rCtx.strokeStyle = `rgba(52, 211, 153, ${wave.alpha})`;
+        rCtx.lineWidth = 1.7;
+        rCtx.stroke();
+
+        if (wave.label && wave.alpha > 0.35) {
+          rCtx.font = '700 9px "JetBrains Mono", monospace';
+          rCtx.fillStyle = `rgba(52, 211, 153, ${wave.alpha})`;
+          rCtx.fillText(wave.label, cx + wave.radius * 0.65, cy - wave.radius * 0.65);
+        }
+        if (wave.radius > maxR * 1.15 || wave.alpha < 0.03) {
+          radarWaves.splice(i, 1);
+        }
+      }
+
+      // 6. Floating Tactical Callout Badges for Real Peers, Relay & Tip Block
+      const callouts = [];
+      const peers = Array.isArray(nodeState.peers) ? nodeState.peers : [];
+      peers.slice(0, 3).forEach((p, idx) => {
+        const ang = -0.65 + idx * 2.1;
+        const pos = project3D(Math.cos(ang) * 0.62, Math.sin(ang) * 0.55, 0.25 - idx * 0.15, cx, cy, maxR);
+        callouts.push({
+          x: pos.px,
+          y: pos.py,
+          text: `PEER // ${p.rtt_ms}ms`,
+          color: '#e5b54c'
+        });
+      });
+
+      const orderedBlocks = [...(nodeState.recent_blocks || [])].sort((a, b) => (a.height || 0) - (b.height || 0));
+      const latestBlk = orderedBlocks[orderedBlocks.length - 1];
+      if (latestBlk) {
+        const pos = project3D(0.55, -0.55, -0.2, cx, cy, maxR);
+        callouts.push({
+          x: pos.px,
+          y: pos.py,
+          text: `BLOCK #${latestBlk.height} // ${latestBlk.finalized ? 'FINALIZED' : 'TENTATIVE'}`,
+          color: '#34d399'
+        });
+      }
+
+      if (nodeState.relay_connected) {
+        const pos = project3D(-0.55, 0.52, -0.15, cx, cy, maxR);
+        callouts.push({
+          x: pos.px,
+          y: pos.py,
+          text: `RELAY // ${nodeState.relay_peers || 1} NODES`,
+          color: '#e88772'
+        });
+      }
+
+      rCtx.font = '700 9px "JetBrains Mono", monospace';
+      callouts.forEach(c => {
+        const tw = rCtx.measureText(c.text).width;
+        const bx = Math.min(Math.max(c.x - tw / 2 - 6, 8), w - tw - 18);
+        const by = Math.min(Math.max(c.y - 10, 32), h - 34);
+
+        rCtx.beginPath();
+        rCtx.arc(bx - 4, by + 8, 2.5, 0, Math.PI * 2);
+        rCtx.fillStyle = c.color;
+        rCtx.fill();
+
+        rCtx.fillStyle = 'rgba(15, 10, 9, 0.94)';
+        rCtx.strokeStyle = c.color;
+        rCtx.lineWidth = 1;
+        rCtx.fillRect(bx, by, tw + 10, 16);
+        rCtx.strokeRect(bx, by, tw + 10, 16);
+
+        rCtx.fillStyle = c.color;
+        rCtx.fillText(c.text, bx + 5, by + 11);
+      });
+
+      requestAnimationFrame(renderRadarLoop);
+    }
+
+    // =========================================================================
+    // 10. BOOTSTRAP APPLICATION ON LOAD
+    // =========================================================================
+    window.addEventListener('resize', resizeRadarCanvas);
+    window.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        closeModal('settings-modal');
+        closeModal('contacts-modal');
+        closeModal('seeds-modal');
+      }
+    });
+
+    window.onload = function () {
+      renderQuickContactChips();
+      recalculateSafeFee(true);
+      inspectPipelineStage(1);
+      renderStatusUI(nodeState);
+      renderHistoryTable([]);
+      updateUtcClock();
+      setInterval(updateUtcClock, 1000);
+
+      resizeRadarCanvas();
+      requestAnimationFrame(renderRadarLoop);
+      setTimeout(() => triggerRadarWave('CHAI SYNC'), 400);
+
+      pollNodeStatus();
+      setInterval(pollNodeStatus, 1500);
+      setInterval(probeDaemonRecovery, 5000);
+    };
   </script>
 </body>
 </html>
